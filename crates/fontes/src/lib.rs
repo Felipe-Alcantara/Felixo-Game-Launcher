@@ -6,6 +6,7 @@
 mod abertura;
 mod erro;
 mod modelo;
+pub mod pasta_de_jogo;
 pub mod steam;
 pub mod vdf;
 
