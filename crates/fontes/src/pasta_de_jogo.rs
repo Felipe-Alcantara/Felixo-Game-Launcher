@@ -16,28 +16,31 @@ const PROFUNDIDADE_DO_EXECUTAVEL: usize = 3;
 const ENTRADAS_POR_PASTA: usize = 20_000;
 
 /// Prefixos (já em minúsculas) de programas que acompanham o jogo mas não o abrem.
-const NOMES_IGNORADOS: &[&str] = &[
+const PREFIXOS_IGNORADOS: &[&str] = &[
     "unins",
-    "uninstall",
-    "setup",
-    "install",
-    "vcredist",
     "vc_redist",
-    "dxsetup",
-    "dxwebsetup",
     "dotnet",
     "ndp",
     "oalinst",
     "physx",
-    "crashhandler",
-    "crashreport",
-    "crashpad",
     "unitycrashhandler",
     "ue4prereq",
     "ue5prereq",
     "notification_helper",
     "createdump",
     "updater",
+];
+
+/// Pedaços (em minúsculas) que, em qualquer ponto do nome, marcam um instalador ou um relator de
+/// falha. Só o começo não basta: `TLauncher-Installer-1.9.5.1.exe` foi medido numa pasta real.
+const FRAGMENTOS_IGNORADOS: &[&str] = &[
+    "installer",
+    "uninstall",
+    "setup",
+    "redist",
+    "crashhandler",
+    "crashreport",
+    "crashpad",
 ];
 
 /// Pedaços de nome que indicam ferramenta ou servidor em vez do jogo; não excluem, só pesam menos.
@@ -123,6 +126,12 @@ fn tem_programa_na_raiz_ou_em_pasta_tipica(pasta: &Path) -> bool {
             return true;
         }
         if tipo.is_dir() && e_pasta_do_programa(&caminho) && tem_programa_dentro(&caminho, 0) {
+            return true;
+        }
+        // Jogo Unreal sem programa na raiz: o programa mora em `<Projeto>/Binaries/<Plataforma>`.
+        // Sem esta regra a raiz seria tomada por contêiner e o projeto e a `Engine`, por dois jogos.
+        let binaries = caminho.join("Binaries");
+        if tipo.is_dir() && !pasta_a_ignorar(&caminho) && tem_programa_dentro(&binaries, 1) {
             return true;
         }
     }
@@ -238,9 +247,12 @@ fn e_ignorado(caminho: &Path) -> bool {
         return true;
     };
     let nome = nome.to_string_lossy().to_lowercase();
-    NOMES_IGNORADOS
+    PREFIXOS_IGNORADOS
         .iter()
         .any(|prefixo| nome.starts_with(prefixo))
+        || FRAGMENTOS_IGNORADOS
+            .iter()
+            .any(|fragmento| nome.contains(fragmento))
 }
 
 /// Este arquivo é um programa que dá para iniciar neste sistema?
@@ -299,15 +311,63 @@ pub(crate) fn dentro_da_pasta(pasta: &Path, relativo: &str) -> Option<PathBuf> {
     seguro.then(|| pasta.join(relativo))
 }
 
+/// Chave para reconhecer a mesma pasta escrita de jeitos diferentes (o registro do Windows
+/// guarda `c:/steam` e o VDF guarda `C:\Steam`). É só texto, de propósito: perguntar ao disco
+/// (`canonicalize`) custa segundos por consulta quando a unidade está ausente.
+// shortcut: não resolve links simbólicos; dois links para a mesma pasta só repetem avisos.
+pub fn chave_da_pasta(pasta: &Path) -> String {
+    let texto = pasta.to_string_lossy();
+    if cfg!(windows) {
+        texto
+            .replace('\\', "/")
+            .trim_end_matches('/')
+            .to_lowercase()
+    } else {
+        texto.trim_end_matches('/').to_owned()
+    }
+}
+
+/// `pasta` é a própria `base` ou fica dentro dela? Compara pela [`chave_da_pasta`], sem tocar o
+/// disco, e só em fronteira de nome: `/jogos/abc` não está dentro de `/jogos/ab`.
+pub fn esta_dentro(pasta: &Path, base: &Path) -> bool {
+    let (pasta, base) = (chave_da_pasta(pasta), chave_da_pasta(base));
+    pasta == base || pasta.starts_with(&format!("{base}/"))
+}
+
+/// Nomes de pasta que dizem o tipo de conteúdo, não o jogo (medidos em pastas reais: a Riot
+/// instala o VALORANT em `VALORANT/live`). Neles vale o nome da pasta de cima.
+const NOMES_GENERICOS: &[&str] = &[
+    "live",
+    "game",
+    "bin",
+    "release",
+    "build",
+    "windows",
+    "win64",
+    "win32",
+    "x64",
+    "x86",
+    "app",
+    "installed",
+    "install",
+    "jogo instalado",
+    "jogo",
+];
+
 /// Nome que a biblioteca mostra para a pasta de um jogo avulso.
 pub fn nome_para_exibir(pasta: &Path) -> String {
     let nome = nome_da_pasta(pasta);
     let aparado = nome.trim();
     if aparado.is_empty() {
-        pasta.display().to_string()
-    } else {
-        aparado.to_owned()
+        return pasta.display().to_string();
     }
+    if NOMES_GENERICOS.contains(&aparado.to_lowercase().as_str()) {
+        let de_cima = pasta.parent().map(nome_da_pasta).unwrap_or_default();
+        if !de_cima.trim().is_empty() {
+            return de_cima.trim().to_owned();
+        }
+    }
+    aparado.to_owned()
 }
 
 /// Soma o tamanho dos arquivos de `pasta`. Não segue links simbólicos, para não contar duas
@@ -506,14 +566,30 @@ mod testes {
         programa(&na_raiz, "NaRaiz", 10);
         let em_bin = tmp.path().join("EmBin");
         programa(&em_bin.join("bin"), "EmBin", 10);
-        // `Contêiner` guarda jogos dentro de pastas próprias e não tem programa seu.
+        // `Contêiner` guarda jogos dentro de pastas próprias e não tem programa seu. O instalador
+        // solto na raiz é um caso real medido: o nome não começa por "install".
         let conteiner = tmp.path().join("Jogos piratas");
         programa(&conteiner.join("Filho/Filho"), "Neto", 10);
+        programa(&conteiner, "TLauncher-Installer-1.9.5.1", 26_000_000);
         fs::create_dir_all(conteiner.join("Vazio")).unwrap();
 
         assert!(reconhecer_jogo(&na_raiz).is_some());
         assert!(reconhecer_jogo(&em_bin).is_some());
         assert_eq!(reconhecer_jogo(&conteiner), None);
+    }
+
+    #[test]
+    fn jogo_unreal_sem_programa_na_raiz_e_um_jogo_so_e_a_engine_nao_conta() {
+        let tmp = TempDir::new().unwrap();
+        let jogo = tmp.path().join("Fortnite");
+        let shipping = programa(
+            &jogo.join("FortniteGame/Binaries/Win64"),
+            "FortniteClient-Win64-Shipping",
+            10,
+        );
+        programa(&jogo.join("Engine/Binaries/Win64"), "EpicWebHelper", 10);
+
+        assert_eq!(reconhecer_jogo(&jogo), Some(shipping));
     }
 
     #[test]
@@ -588,6 +664,37 @@ mod testes {
             raiz_do_jogo_pelo_marcador(marcador),
             Some(PathBuf::from("/jogos/Aventura"))
         );
+    }
+
+    #[test]
+    fn esta_dentro_respeita_a_fronteira_do_nome_da_pasta() {
+        let dentro = |a: &str, b: &str| esta_dentro(Path::new(a), Path::new(b));
+
+        assert!(dentro("/jogos/abc", "/jogos/abc"));
+        assert!(dentro("/jogos/abc/bin", "/jogos/abc"));
+        assert!(dentro("/jogos/abc/bin", "/jogos/abc/"));
+        assert!(!dentro("/jogos/abcd", "/jogos/abc"));
+        assert!(!dentro("/jogos", "/jogos/abc"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn no_windows_a_comparacao_ignora_caixa_e_tipo_de_barra() {
+        assert!(esta_dentro(
+            Path::new("C:\\Steam\\jogo"),
+            Path::new("c:/steam")
+        ));
+    }
+
+    #[test]
+    fn nome_generico_de_pasta_usa_o_nome_da_pasta_de_cima() {
+        let nome = |caminho: &str| nome_para_exibir(Path::new(caminho));
+
+        assert_eq!(nome("/riot/VALORANT/live"), "VALORANT");
+        assert_eq!(nome("/riot/Teamfight Tactics/Live"), "Teamfight Tactics");
+        assert_eq!(nome("/gta/01. GTA 3 DE/Jogo instalado"), "01. GTA 3 DE");
+        assert_eq!(nome("/jogos/Celeste"), "Celeste", "nome próprio não muda");
+        assert_eq!(nome("/live"), "live", "sem pasta de cima, fica como está");
     }
 
     #[test]

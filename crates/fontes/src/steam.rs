@@ -6,6 +6,7 @@ use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 use std::thread;
 
+use crate::pasta_de_jogo::chave_da_pasta;
 use crate::vdf::{self, Valor};
 use crate::{Deteccao, ErroFonte, Fonte, JogoDetectado};
 
@@ -120,22 +121,6 @@ fn bibliotecas(raiz: &Path, avisos: &mut Vec<String>) -> Vec<PathBuf> {
         Err(erro) => avisos.push(format!("não consegui ler libraryfolders.vdf: {erro}")),
     }
     lista
-}
-
-/// Chave para reconhecer a mesma pasta escrita de jeitos diferentes (o registro do Windows
-/// guarda `c:/steam` e o VDF guarda `C:\Steam`). É só texto, de propósito: perguntar ao disco
-/// (`canonicalize`) custa segundos por consulta quando a unidade está ausente.
-// shortcut: não resolve links simbólicos; dois links para a mesma pasta só repetem avisos.
-fn chave_da_pasta(pasta: &Path) -> String {
-    let texto = pasta.to_string_lossy();
-    if cfg!(windows) {
-        texto
-            .replace('\\', "/")
-            .trim_end_matches('/')
-            .to_lowercase()
-    } else {
-        texto.trim_end_matches('/').to_owned()
-    }
 }
 
 fn caminhos_das_bibliotecas(documento: &Valor) -> Vec<PathBuf> {

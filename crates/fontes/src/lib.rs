@@ -4,6 +4,9 @@
 //! aplicativo recebe [`JogoDetectado`] já normalizado (veja `docs/ARQUITETURA.md`).
 
 mod abertura;
+pub mod avulsos;
+mod configuracao;
+mod consolidar;
 pub mod epic;
 mod erro;
 pub mod gog;
@@ -16,6 +19,8 @@ pub mod vdf;
 use std::path::PathBuf;
 
 pub use abertura::abrir_executavel;
+pub use configuracao::Configuracao;
+pub use consolidar::{detectar_todas, ResultadoDaFonte};
 pub use erro::ErroFonte;
 pub use modelo::{Deteccao, JogoDetectado};
 
@@ -37,6 +42,13 @@ pub trait Fonte: Send + Sync {
     /// biblioteca então abre pelo executável do jogo, se a fonte o informou.
     fn abrir(&self, id_externo: &str) -> Result<(), ErroFonte>;
 
+    /// Fonte que adivinha pelas pastas em vez de ler o que uma loja registrou (avulsos,
+    /// varredura, emuladores). Quando uma fonte de loja e uma genérica acham o mesmo jogo, vale
+    /// a de loja.
+    fn generica(&self) -> bool {
+        false
+    }
+
     /// Pastas que o observador vigia para saber que a lista de jogos mudou (por exemplo, a dos
     /// manifestos da loja). Só as que existem agora e só um nível: ver um jogo ser baixado não
     /// exige vigiar os arquivos dele. O padrão é não vigiar nada.
@@ -47,11 +59,14 @@ pub trait Fonte: Send + Sync {
 
 /// As fontes que o aplicativo consulta neste computador. Adicionar uma loja nova é acrescentar
 /// uma linha aqui; o resto do aplicativo não precisa conhecê-la.
-pub fn fontes_do_sistema() -> Vec<Box<dyn Fonte>> {
+pub fn fontes_do_sistema(configuracao: &Configuracao) -> Vec<Box<dyn Fonte>> {
     vec![
         Box::new(steam::Steam::do_sistema()),
         Box::new(epic::Epic::do_sistema()),
         Box::new(gog::Gog::do_sistema()),
+        Box::new(avulsos::Avulsos::com_pastas(
+            configuracao.pastas_avulsas.clone(),
+        )),
     ]
 }
 
@@ -63,7 +78,7 @@ mod testes {
 
     #[test]
     fn cada_fonte_do_sistema_tem_id_e_nome_unicos_e_nao_vazios() {
-        let fontes = fontes_do_sistema();
+        let fontes = fontes_do_sistema(&Configuracao::default());
         let ids: HashSet<_> = fontes.iter().map(|f| f.id()).collect();
         assert_eq!(ids.len(), fontes.len(), "dois ids iguais");
         assert!(fontes

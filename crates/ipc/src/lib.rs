@@ -5,7 +5,7 @@
 //! Os nomes aqui espelham `ui/src/api.ts`: mudar um lado exige mudar o outro.
 
 use felixo_biblioteca::{ErroBiblioteca, Resumo};
-use felixo_fontes::Deteccao;
+use felixo_fontes::{fontes_do_sistema, Configuracao, Deteccao};
 use serde::Serialize;
 
 /// Erro enviado à interface como `{ "codigo": "...", "detalhe": "..." }`.
@@ -16,6 +16,7 @@ pub enum ErroApp {
     JogoNaoEncontrado,
     JogoIndisponivel,
     FonteDesconhecida(String),
+    PastaInvalida(String),
     Abrir(String),
     Interno(String),
 }
@@ -26,6 +27,7 @@ impl From<ErroBiblioteca> for ErroApp {
             ErroBiblioteca::JogoNaoEncontrado => Self::JogoNaoEncontrado,
             ErroBiblioteca::JogoIndisponivel => Self::JogoIndisponivel,
             ErroBiblioteca::FonteDesconhecida(fonte) => Self::FonteDesconhecida(fonte),
+            ErroBiblioteca::PastaInvalida(motivo) => Self::PastaInvalida(motivo),
             ErroBiblioteca::Fonte(erro) => Self::Abrir(erro.to_string()),
             outro => Self::Biblioteca(outro.to_string()),
         }
@@ -57,6 +59,24 @@ impl Atualizacao {
                 .map(|aviso| format!("{nome_da_fonte}: {aviso}")),
         );
     }
+}
+
+/// Uma fonte que a biblioteca consulta, para a tela mostrar o nome certo de cada loja.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct InfoDaFonte {
+    pub id: String,
+    pub nome: String,
+}
+
+/// As fontes do aplicativo, na ordem em que são consultadas.
+pub fn listar_fontes() -> Vec<InfoDaFonte> {
+    fontes_do_sistema(&Configuracao::default())
+        .iter()
+        .map(|fonte| InfoDaFonte {
+            id: fonte.id().to_owned(),
+            nome: fonte.nome().to_owned(),
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -98,9 +118,26 @@ mod testes {
             de(ErroBiblioteca::FonteDesconhecida("x".into())),
             json!({ "codigo": "fonte_desconhecida", "detalhe": "x" })
         );
+        assert_eq!(
+            de(ErroBiblioteca::PastaInvalida("não existe".into())),
+            json!({ "codigo": "pasta_invalida", "detalhe": "não existe" })
+        );
         let da_fonte = de(ErroBiblioteca::Fonte(ErroFonte::IdInvalido("1;2".into())));
         assert_eq!(da_fonte["codigo"], "abrir");
         assert_eq!(de(ErroBiblioteca::VersaoFutura(9))["codigo"], "biblioteca");
+    }
+
+    #[test]
+    fn a_tela_recebe_id_e_nome_de_cada_fonte_sem_repetir() {
+        let fontes = listar_fontes();
+
+        assert!(fontes.iter().any(|f| f.id == "steam" && f.nome == "Steam"));
+        let mut ids: Vec<_> = fontes.iter().map(|f| f.id.as_str()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), fontes.len());
+        let json = serde_json::to_value(&fontes[0]).unwrap();
+        assert_eq!(json, json!({ "id": fontes[0].id, "nome": fontes[0].nome }));
     }
 
     #[test]

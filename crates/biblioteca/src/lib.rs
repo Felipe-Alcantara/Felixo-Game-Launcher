@@ -8,12 +8,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use felixo_fontes::{abrir_executavel, ErroFonte, Fonte, JogoDetectado};
+use felixo_fontes::pasta_de_jogo::{chave_da_pasta, esta_dentro};
+use felixo_fontes::{abrir_executavel, Configuracao, ErroFonte, Fonte, JogoDetectado};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
 /// Versão do esquema que este código sabe usar. Bancos mais novos são recusados.
-const VERSAO_ATUAL: i64 = 2;
+const VERSAO_ATUAL: i64 = 3;
 
 const COLUNAS: &str =
     "id, fonte, id_externo, nome, pasta, executavel, tamanho_bytes, disponivel, visto_em";
@@ -47,6 +48,9 @@ pub enum ErroBiblioteca {
 
     #[error("nenhuma fonte conhece {0:?}")]
     FonteDesconhecida(String),
+
+    #[error("pasta inválida: {0}")]
+    PastaInvalida(String),
 
     #[error(transparent)]
     Fonte(#[from] ErroFonte),
@@ -249,6 +253,132 @@ impl Biblioteca {
     }
 }
 
+/// Configuração do usuário e ajustes do aplicativo.
+impl Biblioteca {
+    /// Tudo o que as fontes precisam saber do usuário para detectar jogos.
+    pub fn configuracao(&self) -> Result<Configuracao, ErroBiblioteca> {
+        Ok(Configuracao {
+            pastas_avulsas: self.pastas_avulsas()?,
+        })
+    }
+
+    /// As pastas de jogos avulsos, na ordem em que foram adicionadas.
+    pub fn pastas_avulsas(&self) -> Result<Vec<PathBuf>, ErroBiblioteca> {
+        let pastas = self
+            .conexao
+            .prepare("SELECT caminho FROM pastas_avulsas ORDER BY id")?
+            .query_map([], |linha| linha.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(pastas.into_iter().map(PathBuf::from).collect())
+    }
+
+    /// Guarda uma pasta onde o usuário mantém jogos. Devolve `false` se ela já estava na lista.
+    ///
+    /// Só aceita pasta que existe agora e que não é a raiz de um disco: procurar jogos num disco
+    /// inteiro é a varredura completa, que tem tela própria e mostra o andamento.
+    pub fn adicionar_pasta_avulsa(&mut self, pasta: &Path) -> Result<bool, ErroBiblioteca> {
+        let pasta = std::path::absolute(pasta)
+            .map_err(|erro| ErroBiblioteca::PastaInvalida(erro.to_string()))?;
+        if !pasta.is_dir() {
+            return Err(ErroBiblioteca::PastaInvalida(format!(
+                "{} não é uma pasta que existe",
+                pasta.display()
+            )));
+        }
+        if pasta.parent().is_none() {
+            return Err(ErroBiblioteca::PastaInvalida(format!(
+                "{} é a raiz de um disco; escolha a pasta que guarda os jogos",
+                pasta.display()
+            )));
+        }
+        let chave = chave_da_pasta(&pasta);
+        if self
+            .pastas_avulsas()?
+            .iter()
+            .any(|existente| chave_da_pasta(existente) == chave)
+        {
+            return Ok(false);
+        }
+        // shortcut: caminho não-UTF-8 é gravado com perda; tratar quando surgir um caso real.
+        self.conexao.execute(
+            "INSERT INTO pastas_avulsas (caminho) VALUES (?1)",
+            [pasta.to_string_lossy().as_ref()],
+        )?;
+        Ok(true)
+    }
+
+    /// Tira uma pasta da lista e, com ela, os jogos avulsos que só estavam na biblioteca por
+    /// causa dela. É decisão explícita do usuário, ao contrário do desaparecimento de um disco,
+    /// que só deixa o jogo indisponível. Nada é apagado do disco. Devolve quantos jogos saíram.
+    pub fn remover_pasta_avulsa(&mut self, pasta: &Path) -> Result<usize, ErroBiblioteca> {
+        let pasta = std::path::absolute(pasta)
+            .map_err(|erro| ErroBiblioteca::PastaInvalida(erro.to_string()))?;
+        let chave = chave_da_pasta(&pasta);
+        let restantes: Vec<PathBuf> = self
+            .pastas_avulsas()?
+            .into_iter()
+            .filter(|existente| chave_da_pasta(existente) != chave)
+            .collect();
+
+        let transacao = self.conexao.transaction()?;
+        transacao.execute(
+            "DELETE FROM pastas_avulsas WHERE caminho = ?1",
+            [pasta.to_string_lossy().as_ref()],
+        )?;
+        // A chave de comparação ignora caixa e tipo de barra; o texto guardado pode diferir.
+        for existente in transacao
+            .prepare("SELECT caminho FROM pastas_avulsas")?
+            .query_map([], |linha| linha.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?
+        {
+            if chave_da_pasta(Path::new(&existente)) == chave {
+                transacao.execute("DELETE FROM pastas_avulsas WHERE caminho = ?1", [existente])?;
+            }
+        }
+        let jogos: Vec<(i64, Option<String>)> = transacao
+            .prepare("SELECT id, pasta FROM jogos WHERE fonte = 'avulsos'")?
+            .query_map([], |linha| Ok((linha.get(0)?, linha.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut removidos = 0;
+        for (id, pasta_do_jogo) in jogos {
+            let Some(pasta_do_jogo) = pasta_do_jogo.map(PathBuf::from) else {
+                continue;
+            };
+            let era_desta = esta_dentro(&pasta_do_jogo, &pasta);
+            let continua_coberto = restantes
+                .iter()
+                .any(|outra| esta_dentro(&pasta_do_jogo, outra));
+            if era_desta && !continua_coberto {
+                transacao.execute("DELETE FROM jogos WHERE id = ?1", [id])?;
+                removidos += 1;
+            }
+        }
+        transacao.commit()?;
+        Ok(removidos)
+    }
+
+    /// Um ajuste do aplicativo (por exemplo, quando foi a última varredura completa).
+    pub fn ajuste(&self, chave: &str) -> Result<Option<String>, ErroBiblioteca> {
+        Ok(self
+            .conexao
+            .query_row(
+                "SELECT valor FROM ajustes WHERE chave = ?1",
+                [chave],
+                |linha| linha.get(0),
+            )
+            .optional()?)
+    }
+
+    pub fn definir_ajuste(&self, chave: &str, valor: &str) -> Result<(), ErroBiblioteca> {
+        self.conexao.execute(
+            "INSERT INTO ajustes (chave, valor) VALUES (?1, ?2)
+             ON CONFLICT (chave) DO UPDATE SET valor = excluded.valor",
+            [chave, valor],
+        )?;
+        Ok(())
+    }
+}
+
 fn migrar(conexao: &Connection) -> Result<(), ErroBiblioteca> {
     let versao: i64 = conexao.query_row("PRAGMA user_version", [], |linha| linha.get(0))?;
     if versao > VERSAO_ATUAL {
@@ -278,6 +408,22 @@ fn migrar(conexao: &Connection) -> Result<(), ErroBiblioteca> {
             "BEGIN;
              ALTER TABLE jogos ADD COLUMN executavel TEXT;
              PRAGMA user_version = 2;
+             COMMIT;",
+        )?;
+    }
+    if versao < 3 {
+        // Configuração do usuário: as pastas de jogos avulsos e ajustes do aplicativo.
+        conexao.execute_batch(
+            "BEGIN;
+             CREATE TABLE pastas_avulsas (
+               id INTEGER PRIMARY KEY,
+               caminho TEXT NOT NULL UNIQUE
+             );
+             CREATE TABLE ajustes (
+               chave TEXT PRIMARY KEY,
+               valor TEXT NOT NULL
+             );
+             PRAGMA user_version = 3;
              COMMIT;",
         )?;
     }
@@ -890,11 +1036,139 @@ mod testes {
         assert_eq!(jogos[0].nome, "Antigo");
         assert_eq!(jogos[0].tamanho_bytes, Some(42));
         assert_eq!(jogos[0].executavel, None);
+        assert!(b.pastas_avulsas().unwrap().is_empty());
+        assert_eq!(b.ajuste("qualquer").unwrap(), None);
         let versao: i64 = Connection::open(&caminho)
             .unwrap()
             .query_row("PRAGMA user_version", [], |l| l.get(0))
             .unwrap();
         assert_eq!(versao, VERSAO_ATUAL);
+    }
+
+    fn avulso(pasta: &Path, nome: &str) -> JogoDetectado {
+        JogoDetectado {
+            fonte: "avulsos".to_owned(),
+            id_externo: chave_da_pasta(&pasta.join(nome)),
+            nome: nome.to_owned(),
+            pasta: Some(pasta.join(nome)),
+            executavel: None,
+            tamanho_bytes: None,
+            disponivel: true,
+        }
+    }
+
+    #[test]
+    fn pastas_avulsas_sao_guardadas_sem_repetir_e_sobrevivem_a_reabrir() {
+        let tmp = TempDir::new().unwrap();
+        let banco = tmp.path().join("biblioteca.db");
+        let jogos = tmp.path().join("Jogos");
+        fs::create_dir_all(&jogos).unwrap();
+        {
+            let mut b = Biblioteca::abrir(&banco).unwrap();
+            assert!(b.adicionar_pasta_avulsa(&jogos).unwrap());
+            assert!(!b.adicionar_pasta_avulsa(&jogos).unwrap(), "repetida");
+        }
+
+        let b = Biblioteca::abrir(&banco).unwrap();
+
+        assert_eq!(b.pastas_avulsas().unwrap(), std::slice::from_ref(&jogos));
+        assert_eq!(
+            b.configuracao().unwrap().pastas_avulsas,
+            std::slice::from_ref(&jogos)
+        );
+    }
+
+    #[test]
+    fn recusa_pasta_que_nao_existe_arquivo_e_raiz_de_disco() {
+        let tmp = TempDir::new().unwrap();
+        let arquivo = tmp.path().join("arquivo.txt");
+        fs::write(&arquivo, "x").unwrap();
+        let mut b = Biblioteca::em_memoria().unwrap();
+
+        for ruim in [tmp.path().join("nao/existe"), arquivo] {
+            let erro = b.adicionar_pasta_avulsa(&ruim).unwrap_err();
+            assert!(matches!(erro, ErroBiblioteca::PastaInvalida(_)), "{ruim:?}");
+        }
+        let raiz = tmp.path().ancestors().last().unwrap().to_path_buf();
+        let erro = b.adicionar_pasta_avulsa(&raiz).unwrap_err();
+        assert!(matches!(erro, ErroBiblioteca::PastaInvalida(_)), "{raiz:?}");
+        assert!(b.pastas_avulsas().unwrap().is_empty());
+    }
+
+    #[test]
+    fn remover_a_pasta_tira_so_os_avulsos_dela_e_nunca_apaga_do_disco() {
+        let tmp = TempDir::new().unwrap();
+        let (a, b_pasta) = (tmp.path().join("A"), tmp.path().join("B"));
+        fs::create_dir_all(a.join("JogoA")).unwrap();
+        fs::create_dir_all(&b_pasta).unwrap();
+        let mut b = Biblioteca::em_memoria().unwrap();
+        b.adicionar_pasta_avulsa(&a).unwrap();
+        b.adicionar_pasta_avulsa(&b_pasta).unwrap();
+        b.sincronizar(
+            "avulsos",
+            &[avulso(&a, "JogoA"), avulso(&b_pasta, "JogoB")],
+            1,
+        )
+        .unwrap();
+        b.sincronizar(
+            "steam",
+            &[detectado("steam", "1", "DaSteam", None, true)],
+            1,
+        )
+        .unwrap();
+
+        let removidos = b.remover_pasta_avulsa(&a).unwrap();
+
+        assert_eq!(removidos, 1);
+        assert_eq!(b.pastas_avulsas().unwrap(), [b_pasta]);
+        let mut restantes = nomes(&b, &Filtro::default());
+        restantes.sort();
+        assert_eq!(restantes, ["DaSteam", "JogoB"]);
+        assert!(a.join("JogoA").is_dir(), "o disco não pode ser tocado");
+    }
+
+    #[test]
+    fn jogo_coberto_por_outra_pasta_indicada_fica_ao_remover_a_de_fora() {
+        let tmp = TempDir::new().unwrap();
+        let fora = tmp.path().join("Jogos");
+        let dentro = fora.join("Piratas");
+        fs::create_dir_all(&dentro).unwrap();
+        let mut b = Biblioteca::em_memoria().unwrap();
+        b.adicionar_pasta_avulsa(&fora).unwrap();
+        b.adicionar_pasta_avulsa(&dentro).unwrap();
+        b.sincronizar("avulsos", &[avulso(&dentro, "Jogo")], 1)
+            .unwrap();
+
+        let removidos = b.remover_pasta_avulsa(&fora).unwrap();
+
+        assert_eq!(removidos, 0, "ainda está dentro de Jogos/Piratas");
+        assert_eq!(nomes(&b, &Filtro::default()), ["Jogo"]);
+    }
+
+    #[test]
+    fn remover_pasta_de_disco_ausente_funciona() {
+        let tmp = TempDir::new().unwrap();
+        let pasta = tmp.path().join("Disco Externo");
+        fs::create_dir_all(&pasta).unwrap();
+        let mut b = Biblioteca::em_memoria().unwrap();
+        b.adicionar_pasta_avulsa(&pasta).unwrap();
+        b.sincronizar("avulsos", &[avulso(&pasta, "Jogo")], 1)
+            .unwrap();
+        fs::remove_dir_all(&pasta).unwrap(); // o disco saiu
+
+        assert_eq!(b.remover_pasta_avulsa(&pasta).unwrap(), 1);
+        assert!(b.pastas_avulsas().unwrap().is_empty());
+    }
+
+    #[test]
+    fn ajustes_sao_guardados_e_sobrescritos() {
+        let b = Biblioteca::em_memoria().unwrap();
+
+        assert_eq!(b.ajuste("varredura").unwrap(), None);
+        b.definir_ajuste("varredura", "100").unwrap();
+        b.definir_ajuste("varredura", "200").unwrap();
+
+        assert_eq!(b.ajuste("varredura").unwrap().as_deref(), Some("200"));
     }
 
     // Os dois testes abaixo fixam o contrato JSON com `ui/src/api.ts`.

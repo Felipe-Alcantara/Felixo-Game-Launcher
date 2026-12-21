@@ -4,12 +4,13 @@
 //! `felixo-ipc`. Não tem regra de negócio nem testes de unidade (o executável de teste de um
 //! crate Tauri não abre no Windows); o que dá para testar mora nos outros crates.
 
+use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use felixo_biblioteca::{Biblioteca, Filtro, Jogo, Ordem};
-use felixo_fontes::fontes_do_sistema;
-use felixo_ipc::{Atualizacao, ErroApp};
+use felixo_fontes::{detectar_todas, fontes_do_sistema};
+use felixo_ipc::{listar_fontes, Atualizacao, ErroApp, InfoDaFonte};
 use tauri::{Manager, State};
 
 struct Estado {
@@ -34,17 +35,20 @@ fn agora() -> i64 {
 
 #[tauri::command]
 async fn atualizar_biblioteca(estado: State<'_, Estado>) -> Result<Atualizacao, ErroApp> {
+    let configuracao = estado.biblioteca().configuracao()?;
+    // A detecção lê muitos arquivos e discos: roda fora da thread da tela e sem segurar o banco.
+    let resultados = tauri::async_runtime::spawn_blocking(move || {
+        detectar_todas(&fontes_do_sistema(&configuracao))
+    })
+    .await
+    .map_err(|erro| ErroApp::Interno(erro.to_string()))?;
+
     let mut total = Atualizacao::default();
-    for fonte in fontes_do_sistema() {
-        let (id, nome) = (fonte.id(), fonte.nome());
-        // A detecção lê muitos arquivos: roda fora da thread da tela.
-        let deteccao = tauri::async_runtime::spawn_blocking(move || fonte.detectar())
-            .await
-            .map_err(|erro| ErroApp::Interno(erro.to_string()))?;
-        let resumo = estado
-            .biblioteca()
-            .sincronizar(id, &deteccao.jogos, agora())?;
-        total.somar(nome, &deteccao, &resumo);
+    let mut biblioteca = estado.biblioteca();
+    let instante = agora();
+    for resultado in &resultados {
+        let resumo = biblioteca.sincronizar(resultado.id, &resultado.deteccao.jogos, instante)?;
+        total.somar(resultado.nome, &resultado.deteccao, &resumo);
     }
     Ok(total)
 }
@@ -64,7 +68,39 @@ async fn listar_jogos(
 
 #[tauri::command]
 async fn abrir_jogo(estado: State<'_, Estado>, id: i64) -> Result<(), ErroApp> {
-    Ok(estado.biblioteca().abrir_jogo(id, &fontes_do_sistema())?)
+    let configuracao = estado.biblioteca().configuracao()?;
+    Ok(estado
+        .biblioteca()
+        .abrir_jogo(id, &fontes_do_sistema(&configuracao))?)
+}
+
+#[tauri::command]
+fn listar_fontes_do_aplicativo() -> Vec<InfoDaFonte> {
+    listar_fontes()
+}
+
+#[tauri::command]
+async fn listar_pastas_avulsas(estado: State<'_, Estado>) -> Result<Vec<String>, ErroApp> {
+    Ok(estado
+        .biblioteca()
+        .pastas_avulsas()?
+        .iter()
+        .map(|pasta| pasta.to_string_lossy().into_owned())
+        .collect())
+}
+
+#[tauri::command]
+async fn adicionar_pasta_avulsa(estado: State<'_, Estado>, pasta: String) -> Result<bool, ErroApp> {
+    Ok(estado
+        .biblioteca()
+        .adicionar_pasta_avulsa(Path::new(pasta.trim()))?)
+}
+
+#[tauri::command]
+async fn remover_pasta_avulsa(estado: State<'_, Estado>, pasta: String) -> Result<usize, ErroApp> {
+    Ok(estado
+        .biblioteca()
+        .remover_pasta_avulsa(Path::new(pasta.trim()))?)
 }
 
 pub fn run() {
@@ -80,7 +116,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             atualizar_biblioteca,
             listar_jogos,
-            abrir_jogo
+            abrir_jogo,
+            listar_fontes_do_aplicativo,
+            listar_pastas_avulsas,
+            adicionar_pasta_avulsa,
+            remover_pasta_avulsa
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível iniciar o aplicativo");

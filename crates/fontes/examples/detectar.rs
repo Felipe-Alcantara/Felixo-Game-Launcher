@@ -1,16 +1,22 @@
 //! Mostra o que cada fonte detecta neste computador, sem abrir o aplicativo.
 //!
-//! Uso: `cargo run -p felixo-fontes --example detectar`
+//! Uso: `cargo run -p felixo-fontes --example detectar [pasta de jogos avulsos ...]`
 
-use felixo_fontes::fontes_do_sistema;
+use std::path::PathBuf;
+
+use felixo_fontes::{detectar_todas, fontes_do_sistema, Configuracao};
 
 fn main() {
-    for fonte in fontes_do_sistema() {
-        let resultado = fonte.detectar();
-        let mut jogos = resultado.jogos;
+    let configuracao = Configuracao {
+        pastas_avulsas: std::env::args_os().skip(1).map(PathBuf::from).collect(),
+    };
+    let fontes = fontes_do_sistema(&configuracao);
+    for resultado in detectar_todas(&fontes) {
+        let deteccao = resultado.deteccao;
+        let mut jogos = deteccao.jogos;
         jogos.sort_by_key(|jogo| std::cmp::Reverse(jogo.tamanho_bytes));
 
-        println!("== {} ({} jogo(s))", fonte.nome(), jogos.len());
+        println!("== {} ({} jogo(s))", resultado.nome, jogos.len());
         for jogo in &jogos {
             let tamanho = jogo
                 .tamanho_bytes
@@ -29,7 +35,7 @@ fn main() {
                 jogo.id_externo, jogo.nome
             );
         }
-        for aviso in &resultado.avisos {
+        for aviso in &deteccao.avisos {
             println!("aviso: {aviso}");
         }
         println!();
