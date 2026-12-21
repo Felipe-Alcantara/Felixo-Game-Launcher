@@ -1,7 +1,7 @@
 # Arquitetura-alvo
 
 > **O que é:** a organização em camadas proposta para o aplicativo.
-> **Status:** em implementação na Fase 1. Já existem `crates/fontes`, `crates/biblioteca`, `crates/ipc`, `src-tauri` e `ui/`; `varredura` e `acoes` ainda não. O contrato pode mudar quando a segunda fonte for escrita; qualquer mudança vira uma entrada nova no `IA.md`.
+> **Status:** em implementação. Já existem `crates/fontes`, `crates/biblioteca`, `crates/ipc`, `src-tauri` e `ui/`; `varredura` e `acoes` ainda não. O contrato mudou na Fase 2, quando surgiram as fontes sem launcher (veja abaixo); qualquer mudança vira uma entrada nova no `IA.md`.
 > **Quando usar:** antes de criar um módulo, uma fonte nova ou qualquer ação que altere arquivos. As decisões de base estão em [DECISOES.md](DECISOES.md) e as fontes em [FONTES-DE-JOGOS.md](FONTES-DE-JOGOS.md).
 
 ## Camadas
@@ -30,6 +30,14 @@ pub trait Fonte {
 ```
 
 Uma fonte nova — inclusive de quem contribui — implementa só isto. `detectar` nunca falha: devolve `Deteccao { jogos, avisos }`. Loja não instalada dá lista vazia, e problemas parciais (disco ausente, manifesto corrompido) vão em `avisos`, sem derrubar os demais jogos. A lista de plataformas por fonte entra quando houver a segunda fonte.
+
+Três pontos do contrato nasceram na Fase 2, com métodos que têm implementação padrão para não quebrar quem já escreveu uma fonte:
+
+- **`JogoDetectado.executavel`** é o plano B da abertura híbrida (decisão 3). A biblioteca chama `abrir` da fonte; se ela responde `ErroFonte::SemLauncher` (a fonte não tem launcher, como os jogos avulsos e a GOG) ou falha ao abrir, e o jogo tem executável, abre por ele. Um `IdInvalido` nunca cai no plano B: é defeito dos dados, não do launcher.
+- **`generica()`** (padrão `false`) marca as fontes que adivinham pelas pastas em vez de ler o que uma loja registrou. Quando uma fonte de loja e uma genérica acham a mesma pasta, `detectar_todas` mantém só a da loja.
+- **`pastas_observadas()`** (padrão: nenhuma) diz ao observador de pastas da Fase 4 o que vigiar.
+
+`detectar_todas` roda todas as fontes ao mesmo tempo (cada uma lê discos diferentes) e faz essa consolidação; o shell só chama e grava. A configuração do usuário (`Configuracao`, por ora as pastas de jogos avulsos) é guardada pela biblioteca (SQLite, esquema v3) e entregue às fontes por `fontes_do_sistema`.
 
 ## Travas das ações no disco
 

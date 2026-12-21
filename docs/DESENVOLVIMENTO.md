@@ -67,6 +67,19 @@ Para ver o que a fonte da Steam detecta neste computador, sem abrir o aplicativo
 cargo run -p felixo-fontes --example detectar
 ```
 
+## Rodar o aplicativo sem tocar na sua biblioteca
+
+O aplicativo guarda a biblioteca em `%APPDATA%\io.github.felipe-alcantara.game-launcher` (no Windows). Para testar sem mexer nela, aponte outra pasta com a variável `FELIXO_GAME_LAUNCHER_DADOS`:
+
+```powershell
+$env:FELIXO_GAME_LAUNCHER_DADOS = "C:\tmp\fgl-dados"   # a pasta é criada se não existir
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = "--remote-debugging-port=9223"   # opcional: inspecionar a tela por CDP
+npm run dev   # num terminal; o app em modo debug carrega http://localhost:1420
+cargo run -p felixo-game-launcher   # em outro
+```
+
+Uma biblioteca de esquema mais novo é recusada por versões antigas do aplicativo (`VersaoFutura`), então um teste que grave na biblioteca de verdade a deixa fechada para a versão publicada.
+
 ## Conferir um instalador sem instalar
 
 Para ver se o binário publicado numa Release funciona, sem mexer no sistema, num diretório novo e vazio:
@@ -80,6 +93,8 @@ O `msiexec /a` só extrai os arquivos. Para inspecionar a janela, inicie o execu
 
 ## Armadilhas já medidas
 
+- **`APPDATA` não isola o aplicativo no Windows.** O Tauri pergunta a pasta de dados ao sistema, não à variável de ambiente. Medido: um teste "isolado" só por `APPDATA` e `LOCALAPPDATA` gravou na biblioteca real (esquema v1 passou para v3). Use `FELIXO_GAME_LAUNCHER_DADOS`, e confira que a pasta nova foi criada e que a biblioteca real não mudou.
+- **O Bloco de Notas do Windows 11 não serve de programa de teste.** O `notepad.exe` é um stub que repassa para o app da Loja: copiado para outra pasta, sai na hora com código 0, mesmo rodado fora do aplicativo. Para provar que um executável rodou e em que pasta, compile um programa mínimo que grave o diretório atual num arquivo.
 - **PowerShell 5.1 e pipes.** Ele antepõe um BOM (`\ufeff`) à primeira linha enviada por pipe a um programa nativo. O menu `start_app.py` já descarta esse caractere.
 - **PowerShell 5.1 e arquivos.** `Set-Content -Encoding utf8` grava UTF-8 *com* BOM e quebras CRLF. O repositório usa UTF-8 sem BOM e LF (`.editorconfig` e `.gitattributes`); grave com `[IO.File]::WriteAllText` e `UTF8Encoding($false)`.
 - **Testes do shell Tauri.** O executável de teste de um crate Tauri não abre no Windows (`0xC0000139`, falta o manifesto do Common Controls v6). Foi medido com o toolchain GNU; é um problema conhecido do Tauri também com o MSVC, mas não foi reproduzido aqui. Por isso o shell não tem testes de unidade e o contrato com a interface vive em `crates/ipc`.
