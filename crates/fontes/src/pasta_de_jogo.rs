@@ -6,7 +6,7 @@
 
 use std::ffi::OsStr;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 /// Quantos níveis de subpasta a escolha do executável olha. Jogos guardam o programa na raiz,
 /// em `bin/` ou em `Binaries/Win64/`; mais fundo que isso já é material do jogo, não o programa.
@@ -285,6 +285,18 @@ fn normalizar(texto: &str) -> String {
         .filter(|c| c.is_alphanumeric())
         .flat_map(char::to_lowercase)
         .collect()
+}
+
+/// Junta `relativo` à pasta do jogo só se ele ficar dentro dela. Lojas guardam o programa
+/// principal como caminho relativo no manifesto; um manifesto adulterado ou corrompido não pode
+/// apontá-lo para fora da instalação, porque esse caminho será o plano B da abertura.
+pub(crate) fn dentro_da_pasta(pasta: &Path, relativo: &str) -> Option<PathBuf> {
+    let relativo = Path::new(relativo);
+    let seguro = !relativo.as_os_str().is_empty()
+        && relativo
+            .components()
+            .all(|parte| matches!(parte, Component::Normal(_)));
+    seguro.then(|| pasta.join(relativo))
 }
 
 /// Nome que a biblioteca mostra para a pasta de um jogo avulso.

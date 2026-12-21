@@ -4,11 +4,16 @@
 //! aplicativo recebe [`JogoDetectado`] já normalizado (veja `docs/ARQUITETURA.md`).
 
 mod abertura;
+pub mod epic;
 mod erro;
+pub mod gog;
 mod modelo;
 pub mod pasta_de_jogo;
+pub mod registro;
 pub mod steam;
 pub mod vdf;
+
+use std::path::PathBuf;
 
 pub use abertura::abrir_executavel;
 pub use erro::ErroFonte;
@@ -27,13 +32,27 @@ pub trait Fonte: Send + Sync {
     fn detectar(&self) -> Deteccao;
 
     /// Abre o jogo pelo launcher original, a partir do identificador dentro da fonte.
+    ///
+    /// Fonte sem launcher (ou com o launcher ausente) devolve [`ErroFonte::SemLauncher`]; a
+    /// biblioteca então abre pelo executável do jogo, se a fonte o informou.
     fn abrir(&self, id_externo: &str) -> Result<(), ErroFonte>;
+
+    /// Pastas que o observador vigia para saber que a lista de jogos mudou (por exemplo, a dos
+    /// manifestos da loja). Só as que existem agora e só um nível: ver um jogo ser baixado não
+    /// exige vigiar os arquivos dele. O padrão é não vigiar nada.
+    fn pastas_observadas(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
 }
 
 /// As fontes que o aplicativo consulta neste computador. Adicionar uma loja nova é acrescentar
 /// uma linha aqui; o resto do aplicativo não precisa conhecê-la.
 pub fn fontes_do_sistema() -> Vec<Box<dyn Fonte>> {
-    vec![Box::new(steam::Steam::do_sistema())]
+    vec![
+        Box::new(steam::Steam::do_sistema()),
+        Box::new(epic::Epic::do_sistema()),
+        Box::new(gog::Gog::do_sistema()),
+    ]
 }
 
 #[cfg(test)]
