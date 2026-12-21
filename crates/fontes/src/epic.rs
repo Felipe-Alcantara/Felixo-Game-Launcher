@@ -366,6 +366,13 @@ mod testes {
                 ",\"LaunchExecutable\":\"../../Windows/System32/cmd.exe\"",
             ),
         );
+        // Caminho absoluto de cada sistema: `C:/...` só é absoluto no Windows. No Linux e no macOS
+        // ele é uma sequência de nomes comuns e fica dentro da pasta do jogo, o que também é seguro.
+        let absoluto = if cfg!(windows) {
+            "C:/Windows/notepad.exe"
+        } else {
+            "/usr/bin/env"
+        };
         gravar(
             &m,
             "abs.item",
@@ -373,7 +380,7 @@ mod testes {
                 "Abs",
                 "Jogo Abs",
                 &pasta,
-                ",\"LaunchExecutable\":\"C:/Windows/notepad.exe\"",
+                &format!(",\"LaunchExecutable\":\"{absoluto}\""),
             ),
         );
 
