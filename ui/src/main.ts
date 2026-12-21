@@ -1,17 +1,30 @@
 import {
   abrirJogo,
+  adicionarPastaAvulsa,
   atualizarBiblioteca,
+  escolherPasta,
+  listarFontes,
   listarJogos,
+  listarPastasAvulsas,
   mensagemDeErro,
+  removerPastaAvulsa,
   type Jogo,
   type Ordem,
 } from "./api";
 import { formatarTamanho } from "./format";
-import { contagem, ehChave, escolherIdioma, traduzir, type Chave, type Idioma } from "./i18n";
+import {
+  contagem,
+  ehChave,
+  escolherIdioma,
+  nomeDaFonte,
+  traduzir,
+  type Chave,
+  type Idioma,
+} from "./i18n";
 
-const NOMES_DAS_FONTES: Record<string, string> = { steam: "Steam" };
 const CHAVE_IDIOMA = "idioma";
 const ATRASO_DA_BUSCA_MS = 150;
+const ESPERA_DA_CONFIRMACAO_MS = 5000;
 
 let idioma: Idioma = escolherIdioma(localStorage.getItem(CHAVE_IDIOMA), navigator.language);
 let ordem: Ordem = "nome";
@@ -19,7 +32,11 @@ let busca = "";
 let jogos: Jogo[] = [];
 let ocupado = false;
 let avisos: string[] = [];
+let pastas: string[] = [];
+let pastaAConfirmar: string | null = null;
+let nomesDasFontes: ReadonlyMap<string, string> = new Map();
 let temporizadorDaBusca: number | undefined;
+let temporizadorDaConfirmacao: number | undefined;
 
 function elemento<T extends HTMLElement>(id: string): T {
   const achado = document.getElementById(id);
@@ -59,7 +76,7 @@ function linhaDoJogo(jogo: Jogo): HTMLTableRowElement {
 
   const fonte = document.createElement("td");
   fonte.className = "col-fonte";
-  fonte.append(NOMES_DAS_FONTES[jogo.fonte] ?? jogo.fonte);
+  fonte.append(nomeDaFonte(idioma, jogo.fonte, nomesDasFontes));
 
   const tamanho = document.createElement("td");
   tamanho.className = "num";
@@ -87,6 +104,78 @@ function renderizarJogos(): void {
   elemento("contagem").textContent = jogos.length > 0 ? contagem(idioma, jogos.length) : "";
 }
 
+function renderizarPastas(): void {
+  elemento("pastas-vazio").hidden = pastas.length > 0;
+  elemento("pastas-lista").replaceChildren(
+    ...pastas.map((pasta) => {
+      const item = document.createElement("li");
+      // O caminho vem do usuário e entra como texto, nunca como HTML.
+      const caminho = document.createElement("span");
+      caminho.className = "caminho";
+      caminho.append(pasta);
+
+      const remover = document.createElement("button");
+      remover.type = "button";
+      const confirmando = pastaAConfirmar === pasta;
+      remover.textContent = t(confirmando ? "pasta_confirmar" : "pasta_remover");
+      remover.setAttribute("aria-label", t("pasta_remover_rotulo", { pasta }));
+      remover.addEventListener("click", () => void removerPasta(pasta));
+
+      item.append(caminho, remover);
+      return item;
+    }),
+  );
+}
+
+async function carregarPastas(): Promise<void> {
+  try {
+    pastas = await listarPastasAvulsas();
+    renderizarPastas();
+  } catch (erro) {
+    mostrarStatus(mensagemDeErro(erro, idioma));
+  }
+}
+
+async function adicionarPasta(caminho: string): Promise<void> {
+  const limpo = caminho.trim();
+  if (!limpo) return;
+  try {
+    const nova = await adicionarPastaAvulsa(limpo);
+    elemento<HTMLInputElement>("pasta-caminho").value = "";
+    await carregarPastas();
+    if (nova) {
+      await atualizar(t("pasta_adicionada"));
+    } else {
+      mostrarStatus(t("pasta_repetida"));
+    }
+  } catch (erro) {
+    mostrarStatus(mensagemDeErro(erro, idioma));
+  }
+}
+
+/** Remover tira jogos da biblioteca: o primeiro clique só pede confirmação, o segundo remove. */
+async function removerPasta(pasta: string): Promise<void> {
+  window.clearTimeout(temporizadorDaConfirmacao);
+  if (pastaAConfirmar !== pasta) {
+    pastaAConfirmar = pasta;
+    renderizarPastas();
+    temporizadorDaConfirmacao = window.setTimeout(() => {
+      pastaAConfirmar = null;
+      renderizarPastas();
+    }, ESPERA_DA_CONFIRMACAO_MS);
+    return;
+  }
+  pastaAConfirmar = null;
+  try {
+    const removidos = await removerPastaAvulsa(pasta);
+    await carregarPastas();
+    await carregar();
+    mostrarStatus(t("pasta_removida", { n: removidos }));
+  } catch (erro) {
+    mostrarStatus(mensagemDeErro(erro, idioma));
+  }
+}
+
 function renderizarAvisos(): void {
   const secao = elemento("avisos");
   secao.hidden = avisos.length === 0;
@@ -100,6 +189,14 @@ function renderizarAvisos(): void {
   );
 }
 
+async function carregarFontes(): Promise<void> {
+  try {
+    nomesDasFontes = new Map((await listarFontes()).map((fonte) => [fonte.id, fonte.nome]));
+  } catch {
+    // Sem os nomes a tela ainda funciona: cada loja aparece pelo próprio id.
+  }
+}
+
 async function carregar(): Promise<void> {
   try {
     jogos = await listarJogos(busca, ordem);
@@ -109,11 +206,11 @@ async function carregar(): Promise<void> {
   }
 }
 
-async function atualizar(): Promise<void> {
+async function atualizar(aviso?: string): Promise<void> {
   if (ocupado) return;
   ocupado = true;
   elemento<HTMLButtonElement>("atualizar").disabled = true;
-  mostrarStatus(t("atualizando"));
+  mostrarStatus(aviso ?? t("atualizando"));
   try {
     const resultado = await atualizarBiblioteca();
     avisos = resultado.avisos;
@@ -145,6 +242,17 @@ async function abrir(jogo: Jogo): Promise<void> {
 
 function ligarEventos(): void {
   elemento("atualizar").addEventListener("click", () => void atualizar());
+  elemento("pasta-form").addEventListener("submit", (evento) => {
+    evento.preventDefault();
+    void adicionarPasta(elemento<HTMLInputElement>("pasta-caminho").value);
+  });
+  elemento("pasta-procurar").addEventListener("click", () => {
+    void escolherPasta()
+      .then((escolhida) => {
+        if (escolhida) elemento<HTMLInputElement>("pasta-caminho").value = escolhida;
+      })
+      .catch((erro: unknown) => mostrarStatus(mensagemDeErro(erro, idioma)));
+  });
   elemento("filtros").addEventListener("submit", (evento) => evento.preventDefault());
   elemento<HTMLInputElement>("busca").addEventListener("input", (evento) => {
     busca = (evento.target as HTMLInputElement).value;
@@ -160,6 +268,7 @@ function ligarEventos(): void {
     localStorage.setItem(CHAVE_IDIOMA, idioma);
     aplicarTextos();
     renderizarJogos();
+    renderizarPastas();
     mostrarStatus("");
   });
 }
@@ -167,6 +276,7 @@ function ligarEventos(): void {
 async function iniciar(): Promise<void> {
   aplicarTextos();
   ligarEventos();
+  await Promise.all([carregarFontes(), carregarPastas()]);
   await carregar(); // mostra a biblioteca guardada na hora
   await atualizar(); // e atualiza ao abrir, como decidido (decisão 7)
 }

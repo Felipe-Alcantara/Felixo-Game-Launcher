@@ -31,6 +31,21 @@ const ptBR = {
   erro_jogo_indisponivel: "Este jogo está indisponível agora (disco desconectado ou jogo removido).",
   erro_jogo_nao_encontrado: "Jogo não encontrado na biblioteca.",
   erro_fora_do_tauri: "Esta tela só funciona dentro do aplicativo.",
+  erro_pasta_invalida: "Pasta inválida: {detalhe}",
+  fonte_avulsos: "Jogos avulsos",
+  pastas_titulo: "Pastas de jogos avulsos",
+  pastas_ajuda:
+    "Jogos instalados à mão, sem loja, são procurados nestas pastas. Cada subpasta com um programa de jogo vira um jogo da biblioteca. Remover uma pasta tira os jogos dela da biblioteca; nada é apagado do disco.",
+  pastas_vazio: "Nenhuma pasta adicionada ainda.",
+  pasta_rotulo: "Caminho da pasta",
+  pasta_procurar: "Procurar…",
+  pasta_adicionar: "Adicionar pasta",
+  pasta_remover: "Remover",
+  pasta_remover_rotulo: "Remover a pasta {pasta}",
+  pasta_confirmar: "Confirmar remoção",
+  pasta_adicionada: "Pasta adicionada. Procurando jogos…",
+  pasta_repetida: "Esta pasta já estava na lista.",
+  pasta_removida: "Pasta removida. Jogos que saíram da biblioteca: {n}. Nada foi apagado do disco.",
 } as const;
 
 export type Chave = keyof typeof ptBR;
@@ -67,6 +82,21 @@ const en: Record<Chave, string> = {
   erro_jogo_indisponivel: "This game is unavailable right now (disconnected drive or removed game).",
   erro_jogo_nao_encontrado: "Game not found in the library.",
   erro_fora_do_tauri: "This screen only works inside the application.",
+  erro_pasta_invalida: "Invalid folder: {detalhe}",
+  fonte_avulsos: "Standalone games",
+  pastas_titulo: "Standalone game folders",
+  pastas_ajuda:
+    "Games installed by hand, without a store, are searched for in these folders. Each subfolder with a game program becomes a library game. Removing a folder takes its games out of the library; nothing is deleted from disk.",
+  pastas_vazio: "No folders added yet.",
+  pasta_rotulo: "Folder path",
+  pasta_procurar: "Browse…",
+  pasta_adicionar: "Add folder",
+  pasta_remover: "Remove",
+  pasta_remover_rotulo: "Remove the folder {pasta}",
+  pasta_confirmar: "Confirm removal",
+  pasta_adicionada: "Folder added. Looking for games…",
+  pasta_repetida: "This folder was already in the list.",
+  pasta_removida: "Folder removed. Games that left the library: {n}. Nothing was deleted from disk.",
 };
 
 const textos: Record<Idioma, Record<Chave, string>> = { "pt-BR": ptBR, en };
@@ -89,6 +119,20 @@ export function contagem(idioma: Idioma, quantidade: number): string {
   return traduzir(idioma, quantidade === 1 ? "contagem_um" : "contagem_varios", {
     n: quantidade,
   });
+}
+
+/**
+ * O nome de uma fonte para mostrar: o texto traduzido quando a fonte é genérica (`fonte_<id>`
+ * em `i18n`), senão o nome que o núcleo informa (Steam, GOG...), senão o próprio id.
+ */
+export function nomeDaFonte(
+  idioma: Idioma,
+  id: string,
+  nomesDoNucleo: ReadonlyMap<string, string>,
+): string {
+  const chave = `fonte_${id}`;
+  if (ehChave(chave)) return traduzir(idioma, chave);
+  return nomesDoNucleo.get(id) ?? id;
 }
 
 /** Escolha salva > idioma do sistema (português ou inglês) > inglês. */

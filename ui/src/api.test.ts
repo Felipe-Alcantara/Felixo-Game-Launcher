@@ -9,6 +9,12 @@ describe("mensagemDeErro", () => {
     expect(mensagemDeErro({ codigo: "fora_do_tauri" }, "pt-BR")).toContain("aplicativo");
   });
 
+  it("traduz pasta inválida levando o motivo do núcleo", () => {
+    const erro = { codigo: "pasta_invalida", detalhe: "X não é uma pasta que existe" };
+    expect(mensagemDeErro(erro, "pt-BR")).toBe("Pasta inválida: X não é uma pasta que existe");
+    expect(mensagemDeErro(erro, "en")).toBe("Invalid folder: X não é uma pasta que existe");
+  });
+
   it("mostra o detalhe quando o código é desconhecido", () => {
     const mensagem = mensagemDeErro({ codigo: "biblioteca", detalhe: "disco cheio" }, "pt-BR");
     expect(mensagem).toContain("disco cheio");

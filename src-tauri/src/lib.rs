@@ -4,7 +4,8 @@
 //! `felixo-ipc`. Não tem regra de negócio nem testes de unidade (o executável de teste de um
 //! crate Tauri não abre no Windows); o que dá para testar mora nos outros crates.
 
-use std::path::Path;
+use std::error::Error;
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -23,6 +24,18 @@ impl Estado {
         self.biblioteca
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Variável que troca a pasta dos dados do aplicativo (a biblioteca fica nela). Serve a testes e
+/// a quem quer uma cópia portátil. O Tauri não obedece a `APPDATA` no Windows, então sem ela um
+/// teste grava na biblioteca de verdade (medido).
+const VARIAVEL_DA_PASTA_DE_DADOS: &str = "FELIXO_GAME_LAUNCHER_DADOS";
+
+fn pasta_de_dados(app: &tauri::App) -> Result<PathBuf, Box<dyn Error>> {
+    match std::env::var_os(VARIAVEL_DA_PASTA_DE_DADOS).filter(|valor| !valor.is_empty()) {
+        Some(pasta) => Ok(PathBuf::from(pasta)),
+        None => Ok(app.path().app_data_dir()?),
     }
 }
 
@@ -105,8 +118,10 @@ async fn remover_pasta_avulsa(estado: State<'_, Estado>, pasta: String) -> Resul
 
 pub fn run() {
     tauri::Builder::default()
+        // Só o seletor de pasta, para escolher onde ficam os jogos avulsos.
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let pasta = app.path().app_data_dir()?;
+            let pasta = pasta_de_dados(app)?;
             let biblioteca = Biblioteca::abrir(&pasta.join("biblioteca.db"))?;
             app.manage(Estado {
                 biblioteca: Mutex::new(biblioteca),

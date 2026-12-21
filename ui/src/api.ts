@@ -24,6 +24,12 @@ export interface Atualizacao {
   avisos: string[];
 }
 
+/** Uma fonte de jogos (loja ou launcher), como o núcleo a conhece. */
+export interface InfoDaFonte {
+  id: string;
+  nome: string;
+}
+
 function dentroDoTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
@@ -53,6 +59,32 @@ export function abrirJogo(id: number): Promise<void> {
   return chamar<void>("abrir_jogo", { id });
 }
 
+export function listarFontes(): Promise<InfoDaFonte[]> {
+  return chamar<InfoDaFonte[]>("listar_fontes_do_aplicativo");
+}
+
+export function listarPastasAvulsas(): Promise<string[]> {
+  return chamar<string[]>("listar_pastas_avulsas");
+}
+
+/** Devolve `false` se a pasta já estava na lista. */
+export function adicionarPastaAvulsa(pasta: string): Promise<boolean> {
+  return chamar<boolean>("adicionar_pasta_avulsa", { pasta });
+}
+
+/** Devolve quantos jogos saíram da biblioteca (nada é apagado do disco). */
+export function removerPastaAvulsa(pasta: string): Promise<number> {
+  return chamar<number>("remover_pasta_avulsa", { pasta });
+}
+
+/** Abre o seletor de pasta do sistema. `null` se foi cancelado ou se não há seletor (navegador). */
+export async function escolherPasta(): Promise<string | null> {
+  if (!dentroDoTauri()) return null;
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const escolhida = await open({ directory: true, multiple: false });
+  return typeof escolhida === "string" ? escolhida : null;
+}
+
 function lerErro(erro: unknown): { codigo: string; detalhe: string } {
   if (typeof erro === "object" && erro !== null) {
     const { codigo, detalhe } = erro as { codigo?: unknown; detalhe?: unknown };
@@ -74,6 +106,8 @@ export function mensagemDeErro(erro: unknown, idioma: Idioma): string {
       return traduzir(idioma, "erro_jogo_nao_encontrado");
     case "fora_do_tauri":
       return traduzir(idioma, "erro_fora_do_tauri");
+    case "pasta_invalida":
+      return traduzir(idioma, "erro_pasta_invalida", { detalhe });
     default:
       return traduzir(idioma, "erro_generico", { detalhe: detalhe || codigo || "?" });
   }

@@ -157,6 +157,57 @@ button:disabled {
   cursor: not-allowed;
 }
 
+.painel {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.painel summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ajuda {
+  margin: 8px 0;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.lista-pastas {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-pastas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.lista-pastas .caminho {
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+
+.form-pasta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.campo-crescente {
+  flex: 1 1 260px;
+}
+
 .status {
   min-height: 1.5em;
   margin: 8px 0 0;

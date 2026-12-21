@@ -22,6 +22,21 @@
     </header>
 
     <main>
+      <details id="painel-pastas" class="painel">
+        <summary data-i18n="pastas_titulo"></summary>
+        <p class="ajuda" data-i18n="pastas_ajuda"></p>
+        <ul id="pastas-lista" class="lista-pastas"></ul>
+        <p id="pastas-vazio" class="ajuda" data-i18n="pastas_vazio"></p>
+        <form id="pasta-form" class="form-pasta">
+          <div class="campo campo-crescente">
+            <label for="pasta-caminho" data-i18n="pasta_rotulo"></label>
+            <input id="pasta-caminho" type="text" autocomplete="off" spellcheck="false" />
+          </div>
+          <button id="pasta-procurar" type="button" data-i18n="pasta_procurar"></button>
+          <button id="pasta-adicionar" type="submit" class="primario" data-i18n="pasta_adicionar"></button>
+        </form>
+      </details>
+
       <form id="filtros" class="filtros" role="search">
         <div class="campo">
           <label for="busca" data-i18n="busca_rotulo"></label>

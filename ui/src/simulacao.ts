@@ -33,6 +33,8 @@ const JOGOS: Jogo[] = [
   jogo(10, "Snake_Game", 0.2),
 ];
 
+let pastasSimuladas = ["X:\\Jogos\\Meus jogos"];
+
 const espera = (ms: number): Promise<void> => new Promise((resolver) => setTimeout(resolver, ms));
 
 export async function simular<T>(comando: string, args: Record<string, unknown> = {}): Promise<T> {
@@ -64,6 +66,23 @@ export async function simular<T>(comando: string, args: Record<string, unknown> 
       if (!alvo.disponivel) throw { codigo: "jogo_indisponivel" };
       return undefined as T;
     }
+    case "listar_fontes_do_aplicativo":
+      return [
+        { id: "steam", nome: "Steam" },
+        { id: "avulsos", nome: "Jogos avulsos" },
+      ] as T;
+    case "listar_pastas_avulsas":
+      return [...pastasSimuladas] as T;
+    case "adicionar_pasta_avulsa": {
+      const pasta = String(args["pasta"] ?? "").trim();
+      if (!pasta) throw { codigo: "pasta_invalida", detalhe: "informe uma pasta" };
+      if (pastasSimuladas.includes(pasta)) return false as T;
+      pastasSimuladas = [...pastasSimuladas, pasta];
+      return true as T;
+    }
+    case "remover_pasta_avulsa":
+      pastasSimuladas = pastasSimuladas.filter((p) => p !== args["pasta"]);
+      return 0 as T;
     default:
       throw { codigo: "comando_desconhecido", detalhe: comando };
   }

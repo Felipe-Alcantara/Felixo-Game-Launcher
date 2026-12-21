@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { CHAVES, IDIOMAS, contagem, ehChave, escolherIdioma, traduzir } from "./i18n";
+import {
+  CHAVES,
+  IDIOMAS,
+  contagem,
+  ehChave,
+  escolherIdioma,
+  nomeDaFonte,
+  traduzir,
+} from "./i18n";
 
 const marcadores = (texto: string): string[] =>
   [...texto.matchAll(/\{(\w+)\}/g)].map((achado) => achado[1] ?? "").sort();
@@ -74,5 +82,26 @@ describe("escolherIdioma", () => {
 
   it("ignora um valor salvo que não é um idioma conhecido", () => {
     expect(escolherIdioma("klingon", "pt-BR")).toBe("pt-BR");
+  });
+});
+
+describe("nomeDaFonte", () => {
+  const nomes = new Map([
+    ["steam", "Steam"],
+    ["avulsos", "Jogos avulsos (do núcleo)"],
+  ]);
+
+  it("usa o nome do núcleo para as lojas", () => {
+    expect(nomeDaFonte("pt-BR", "steam", nomes)).toBe("Steam");
+    expect(nomeDaFonte("en", "steam", nomes)).toBe("Steam");
+  });
+
+  it("traduz as fontes genéricas, que não têm nome próprio", () => {
+    expect(nomeDaFonte("pt-BR", "avulsos", nomes)).toBe("Jogos avulsos");
+    expect(nomeDaFonte("en", "avulsos", nomes)).toBe("Standalone games");
+  });
+
+  it("cai no id quando ninguém conhece a fonte", () => {
+    expect(nomeDaFonte("en", "desconhecida", nomes)).toBe("desconhecida");
   });
 });
