@@ -9,6 +9,7 @@ export interface Jogo {
   id_externo: string;
   nome: string;
   pasta: string | null;
+  executavel: string | null;
   tamanho_bytes: number | null;
   disponivel: boolean;
   visto_em: number;

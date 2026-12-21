@@ -217,6 +217,7 @@ fn ler_manifesto(arquivo: &Path, apps: &Path) -> Result<Option<JogoDetectado>, S
         fonte: ID_FONTE.to_owned(),
         id_externo: appid.to_owned(),
         nome: nome.to_owned(),
+        executavel: None, // a Steam abre pelo `steam://`; ela não informa o executável
         tamanho_bytes: campo("SizeOnDisk")
             .and_then(|v| v.parse::<u64>().ok())
             .filter(|&bytes| bytes > 0),

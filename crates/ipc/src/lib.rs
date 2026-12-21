@@ -123,6 +123,7 @@ mod testes {
                     id_externo: i.to_string(),
                     nome: format!("Jogo {i}"),
                     pasta: None,
+                    executavel: None,
                     tamanho_bytes: None,
                     disponivel: true,
                 })

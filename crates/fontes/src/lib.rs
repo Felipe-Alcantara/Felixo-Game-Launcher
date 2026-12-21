@@ -3,11 +3,13 @@
 //! Cada loja é uma [`Fonte`]. Só este crate lê os arquivos das lojas; o restante do
 //! aplicativo recebe [`JogoDetectado`] já normalizado (veja `docs/ARQUITETURA.md`).
 
+mod abertura;
 mod erro;
 mod modelo;
 pub mod steam;
 pub mod vdf;
 
+pub use abertura::abrir_executavel;
 pub use erro::ErroFonte;
 pub use modelo::{Deteccao, JogoDetectado};
 

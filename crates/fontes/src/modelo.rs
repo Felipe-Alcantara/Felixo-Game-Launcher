@@ -12,6 +12,9 @@ pub struct JogoDetectado {
     pub nome: String,
     /// Pasta de instalação, quando a fonte a informa.
     pub pasta: Option<PathBuf>,
+    /// Executável do jogo, quando a fonte o conhece. É o plano B da abertura híbrida: usado
+    /// quando o launcher original não existe ou não consegue abrir o jogo (decisão 3).
+    pub executavel: Option<PathBuf>,
     pub tamanho_bytes: Option<u64>,
     /// `false` quando a pasta não existe agora (disco desconectado, por exemplo).
     pub disponivel: bool,

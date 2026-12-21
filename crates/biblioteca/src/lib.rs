@@ -5,17 +5,18 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use felixo_fontes::{ErroFonte, Fonte, JogoDetectado};
+use felixo_fontes::{abrir_executavel, ErroFonte, Fonte, JogoDetectado};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
 /// Versão do esquema que este código sabe usar. Bancos mais novos são recusados.
-const VERSAO_ATUAL: i64 = 1;
+const VERSAO_ATUAL: i64 = 2;
 
-const COLUNAS: &str = "id, fonte, id_externo, nome, pasta, tamanho_bytes, disponivel, visto_em";
+const COLUNAS: &str =
+    "id, fonte, id_externo, nome, pasta, executavel, tamanho_bytes, disponivel, visto_em";
 
 #[derive(Debug, thiserror::Error)]
 pub enum ErroBiblioteca {
@@ -59,6 +60,8 @@ pub struct Jogo {
     pub id_externo: String,
     pub nome: String,
     pub pasta: Option<String>,
+    /// Plano B da abertura híbrida: usado quando a fonte não tem launcher para abrir o jogo.
+    pub executavel: Option<String>,
     pub tamanho_bytes: Option<u64>,
     pub disponivel: bool,
     /// Instante (segundos Unix) da última vez em que a detecção o encontrou.
@@ -145,25 +148,25 @@ impl Biblioteca {
         let mut resumo = Resumo::default();
         {
             let mut gravar = transacao.prepare(
-                "INSERT INTO jogos (fonte, id_externo, nome, pasta, tamanho_bytes, disponivel, visto_em)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                "INSERT INTO jogos
+                   (fonte, id_externo, nome, pasta, executavel, tamanho_bytes, disponivel, visto_em)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                  ON CONFLICT (fonte, id_externo) DO UPDATE SET
                    nome = excluded.nome, pasta = excluded.pasta,
+                   executavel = excluded.executavel,
                    tamanho_bytes = excluded.tamanho_bytes,
                    disponivel = excluded.disponivel, visto_em = excluded.visto_em",
             )?;
             for jogo in detectados {
-                // shortcut: caminho não-UTF-8 é gravado com perda; tratar quando surgir um caso real.
-                let pasta = jogo
-                    .pasta
-                    .as_ref()
-                    .map(|p| p.to_string_lossy().into_owned());
+                let pasta = texto_do_caminho(jogo.pasta.as_ref());
+                let executavel = texto_do_caminho(jogo.executavel.as_ref());
                 let tamanho = jogo.tamanho_bytes.and_then(|b| i64::try_from(b).ok());
                 gravar.execute(params![
                     fonte,
                     jogo.id_externo,
                     jogo.nome,
                     pasta,
+                    executavel,
                     tamanho,
                     jogo.disponivel,
                     agora
@@ -219,6 +222,10 @@ impl Biblioteca {
     ///
     /// Jogo indisponível não abre: o launcher original tentaria reinstalá-lo ou falharia de
     /// forma confusa, e quem decide o que fazer com um disco ausente é o usuário.
+    ///
+    /// A abertura é híbrida (decisão 3): primeiro pelo launcher da fonte, que mantém login e
+    /// anti-cheat; se a fonte não tem launcher ou ele não abre e o jogo tem executável, abre por
+    /// ele. Um identificador inválido nunca cai no plano B: é defeito dos dados, não do launcher.
     pub fn abrir_jogo(&self, id: i64, fontes: &[Box<dyn Fonte>]) -> Result<(), ErroBiblioteca> {
         let jogo = self.obter(id)?.ok_or(ErroBiblioteca::JogoNaoEncontrado)?;
         if !jogo.disponivel {
@@ -228,8 +235,17 @@ impl Biblioteca {
             .iter()
             .find(|fonte| fonte.id() == jogo.fonte)
             .ok_or_else(|| ErroBiblioteca::FonteDesconhecida(jogo.fonte.clone()))?;
-        fonte.abrir(&jogo.id_externo)?;
-        Ok(())
+        match fonte.abrir(&jogo.id_externo) {
+            Ok(()) => Ok(()),
+            Err(erro @ ErroFonte::IdInvalido(_)) => Err(erro.into()),
+            Err(erro) => match jogo.executavel.as_deref() {
+                Some(executavel) => {
+                    let pasta = jogo.pasta.as_deref().map(Path::new);
+                    Ok(abrir_executavel(Path::new(executavel), pasta, &[])?)
+                }
+                None => Err(erro.into()),
+            },
+        }
     }
 }
 
@@ -256,7 +272,21 @@ fn migrar(conexao: &Connection) -> Result<(), ErroBiblioteca> {
              COMMIT;",
         )?;
     }
+    if versao < 2 {
+        // Executável do jogo: o plano B da abertura híbrida.
+        conexao.execute_batch(
+            "BEGIN;
+             ALTER TABLE jogos ADD COLUMN executavel TEXT;
+             PRAGMA user_version = 2;
+             COMMIT;",
+        )?;
+    }
     Ok(())
+}
+
+fn texto_do_caminho(caminho: Option<&PathBuf>) -> Option<String> {
+    // shortcut: caminho não-UTF-8 é gravado com perda; tratar quando surgir um caso real.
+    caminho.map(|caminho| caminho.to_string_lossy().into_owned())
 }
 
 fn ler_jogo(linha: &Row<'_>) -> rusqlite::Result<Jogo> {
@@ -266,11 +296,12 @@ fn ler_jogo(linha: &Row<'_>) -> rusqlite::Result<Jogo> {
         id_externo: linha.get(2)?,
         nome: linha.get(3)?,
         pasta: linha.get(4)?,
+        executavel: linha.get(5)?,
         tamanho_bytes: linha
-            .get::<_, Option<i64>>(5)?
+            .get::<_, Option<i64>>(6)?
             .and_then(|bytes| u64::try_from(bytes).ok()),
-        disponivel: linha.get(6)?,
-        visto_em: linha.get(7)?,
+        disponivel: linha.get(7)?,
+        visto_em: linha.get(8)?,
     })
 }
 
@@ -308,6 +339,7 @@ mod testes {
             id_externo: id.to_owned(),
             nome: nome.to_owned(),
             pasta: Some(PathBuf::from(format!("/jogos/{nome}"))),
+            executavel: None,
             tamanho_bytes: tamanho,
             disponivel,
         }
@@ -598,10 +630,18 @@ mod testes {
         assert_eq!(versao, 99);
     }
 
+    /// Como a fonte de mentira reage ao pedido de abrir.
+    #[derive(Clone, Copy)]
+    enum Comportamento {
+        Abre,
+        IdInvalido,
+        SemLauncher,
+    }
+
     /// Fonte de mentira que só anota o que lhe pediram para abrir.
     struct FonteFalsa {
         id: &'static str,
-        falha: bool,
+        comportamento: Comportamento,
         abertos: Arc<Mutex<Vec<String>>>,
     }
 
@@ -616,11 +656,14 @@ mod testes {
             Deteccao::default()
         }
         fn abrir(&self, id_externo: &str) -> Result<(), ErroFonte> {
-            if self.falha {
-                return Err(ErroFonte::IdInvalido(id_externo.to_owned()));
+            match self.comportamento {
+                Comportamento::IdInvalido => Err(ErroFonte::IdInvalido(id_externo.to_owned())),
+                Comportamento::SemLauncher => Err(ErroFonte::SemLauncher),
+                Comportamento::Abre => {
+                    self.abertos.lock().unwrap().push(id_externo.to_owned());
+                    Ok(())
+                }
             }
-            self.abertos.lock().unwrap().push(id_externo.to_owned());
-            Ok(())
         }
     }
 
@@ -638,14 +681,22 @@ mod testes {
 
     type Abertos = Arc<Mutex<Vec<String>>>;
 
-    fn fontes(falha: bool) -> (Vec<Box<dyn Fonte>>, Abertos) {
+    fn fontes_que(comportamento: Comportamento) -> (Vec<Box<dyn Fonte>>, Abertos) {
         let abertos = Arc::new(Mutex::new(Vec::new()));
         let fonte = FonteFalsa {
             id: "falsa",
-            falha,
+            comportamento,
             abertos: Arc::clone(&abertos),
         };
         (vec![Box::new(fonte)], abertos)
+    }
+
+    fn fontes(falha: bool) -> (Vec<Box<dyn Fonte>>, Abertos) {
+        fontes_que(if falha {
+            Comportamento::IdInvalido
+        } else {
+            Comportamento::Abre
+        })
     }
 
     #[test]
@@ -701,6 +752,151 @@ mod testes {
         ));
     }
 
+    /// Cria um programa inofensivo que só grava `marcador.txt` ao lado de si.
+    fn programa_que_deixa_um_marcador(pasta: &Path) -> PathBuf {
+        let (nome, texto) = if cfg!(windows) {
+            ("jogo.cmd", "@echo ok> \"%~dp0marcador.txt\"\r\n")
+        } else {
+            (
+                "jogo.sh",
+                "#!/bin/sh\necho ok > \"$(dirname \"$0\")/marcador.txt\"\n",
+            )
+        };
+        let caminho = pasta.join(nome);
+        fs::write(&caminho, texto).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&caminho, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        caminho
+    }
+
+    fn esperar_o_marcador(pasta: &Path) -> bool {
+        let limite = std::time::Instant::now() + Duration::from_secs(10);
+        while std::time::Instant::now() < limite {
+            if pasta.join("marcador.txt").exists() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
+    fn biblioteca_com_executavel(pasta: &Path, executavel: Option<PathBuf>) -> (Biblioteca, i64) {
+        let mut b = Biblioteca::em_memoria().unwrap();
+        let mut jogo = detectado("falsa", "777", "Alfa", None, true);
+        jogo.pasta = Some(pasta.to_path_buf());
+        jogo.executavel = executavel;
+        b.sincronizar("falsa", &[jogo], 1).unwrap();
+        let id = b.listar(&Filtro::default()).unwrap()[0].id;
+        (b, id)
+    }
+
+    #[test]
+    fn sem_launcher_a_abertura_cai_no_executavel() {
+        let tmp = TempDir::new().unwrap();
+        let programa = programa_que_deixa_um_marcador(tmp.path());
+        let (b, id) = biblioteca_com_executavel(tmp.path(), Some(programa));
+        let (fontes, abertos) = fontes_que(Comportamento::SemLauncher);
+
+        b.abrir_jogo(id, &fontes).unwrap();
+
+        assert!(esperar_o_marcador(tmp.path()), "o executável não rodou");
+        assert!(abertos.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn com_launcher_o_executavel_nao_e_usado() {
+        let tmp = TempDir::new().unwrap();
+        let programa = programa_que_deixa_um_marcador(tmp.path());
+        let (b, id) = biblioteca_com_executavel(tmp.path(), Some(programa));
+        let (fontes, abertos) = fontes_que(Comportamento::Abre);
+
+        b.abrir_jogo(id, &fontes).unwrap();
+
+        assert_eq!(*abertos.lock().unwrap(), ["777"]);
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!tmp.path().join("marcador.txt").exists());
+    }
+
+    #[test]
+    fn sem_launcher_e_sem_executavel_o_erro_da_fonte_aparece() {
+        let tmp = TempDir::new().unwrap();
+        let (b, id) = biblioteca_com_executavel(tmp.path(), None);
+        let (fontes, _) = fontes_que(Comportamento::SemLauncher);
+
+        let erro = b.abrir_jogo(id, &fontes).unwrap_err();
+
+        assert!(matches!(
+            erro,
+            ErroBiblioteca::Fonte(ErroFonte::SemLauncher)
+        ));
+    }
+
+    #[test]
+    fn id_invalido_nao_cai_no_executavel() {
+        let tmp = TempDir::new().unwrap();
+        let programa = programa_que_deixa_um_marcador(tmp.path());
+        let (b, id) = biblioteca_com_executavel(tmp.path(), Some(programa));
+        let (fontes, _) = fontes_que(Comportamento::IdInvalido);
+
+        let erro = b.abrir_jogo(id, &fontes).unwrap_err();
+
+        assert!(matches!(
+            erro,
+            ErroBiblioteca::Fonte(ErroFonte::IdInvalido(_))
+        ));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!tmp.path().join("marcador.txt").exists());
+    }
+
+    #[test]
+    fn executavel_que_sumiu_vira_erro_claro() {
+        let tmp = TempDir::new().unwrap();
+        let (b, id) = biblioteca_com_executavel(tmp.path(), Some(tmp.path().join("sumiu.exe")));
+        let (fontes, _) = fontes_que(Comportamento::SemLauncher);
+
+        let erro = b.abrir_jogo(id, &fontes).unwrap_err();
+
+        assert!(matches!(
+            erro,
+            ErroBiblioteca::Fonte(ErroFonte::ExecutavelAusente(_))
+        ));
+    }
+
+    #[test]
+    fn banco_da_versao_1_e_migrado_sem_perder_jogos() {
+        let tmp = TempDir::new().unwrap();
+        let caminho = tmp.path().join("biblioteca.db");
+        Connection::open(&caminho)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE jogos (
+                   id INTEGER PRIMARY KEY, fonte TEXT NOT NULL, id_externo TEXT NOT NULL,
+                   nome TEXT NOT NULL, pasta TEXT, tamanho_bytes INTEGER,
+                   disponivel INTEGER NOT NULL DEFAULT 1, visto_em INTEGER NOT NULL,
+                   UNIQUE (fonte, id_externo));
+                 INSERT INTO jogos (fonte, id_externo, nome, pasta, tamanho_bytes, visto_em)
+                   VALUES ('steam', '10', 'Antigo', '/jogos/antigo', 42, 5);
+                 PRAGMA user_version = 1;",
+            )
+            .unwrap();
+
+        let b = Biblioteca::abrir(&caminho).unwrap();
+
+        let jogos = b.listar(&Filtro::default()).unwrap();
+        assert_eq!(jogos.len(), 1);
+        assert_eq!(jogos[0].nome, "Antigo");
+        assert_eq!(jogos[0].tamanho_bytes, Some(42));
+        assert_eq!(jogos[0].executavel, None);
+        let versao: i64 = Connection::open(&caminho)
+            .unwrap()
+            .query_row("PRAGMA user_version", [], |l| l.get(0))
+            .unwrap();
+        assert_eq!(versao, VERSAO_ATUAL);
+    }
+
     // Os dois testes abaixo fixam o contrato JSON com `ui/src/api.ts`.
 
     #[test]
@@ -722,6 +918,7 @@ mod testes {
             chaves,
             [
                 "disponivel",
+                "executavel",
                 "fonte",
                 "id",
                 "id_externo",

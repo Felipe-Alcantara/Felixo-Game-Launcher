@@ -12,6 +12,7 @@ function jogo(id: number, nome: string, gb: number | null, disponivel = true): J
     id_externo: String(1000 + id),
     nome,
     pasta: null,
+    executavel: null,
     tamanho_bytes: gb === null ? null : Math.round(gb * GB),
     disponivel,
     visto_em: 1_800_000_000,
