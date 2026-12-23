@@ -18,7 +18,7 @@ pub mod vdf;
 
 use std::path::PathBuf;
 
-pub use abertura::abrir_executavel;
+pub use abertura::{abrir_com_argumento_literal, abrir_executavel};
 pub use configuracao::Configuracao;
 pub use consolidar::{detectar_todas, ResultadoDaFonte};
 pub use erro::ErroFonte;

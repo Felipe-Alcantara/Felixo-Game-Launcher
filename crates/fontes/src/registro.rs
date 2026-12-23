@@ -81,6 +81,33 @@ pub fn ler_chaves(_raiz: Raiz, _caminho: &str) -> Vec<ChaveLida> {
     Vec::new()
 }
 
+const CAMINHOS_DE_DESINSTALACAO: [(Raiz, &str); 3] = [
+    (
+        Raiz::Maquina,
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+    ),
+    (
+        Raiz::Maquina,
+        r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+    ),
+    (
+        Raiz::Usuario,
+        r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+    ),
+];
+
+/// Leitor das entradas de "Aplicativos instalados" do Windows (as 64 e 32 bits da máquina e as
+/// do usuário). Muitas lojas registram cada jogo aqui, com `DisplayName`, `Publisher` e
+/// `InstallLocation`.
+pub fn leitor_de_desinstalacao() -> Leitor {
+    Box::new(|| {
+        CAMINHOS_DE_DESINSTALACAO
+            .iter()
+            .flat_map(|(raiz, caminho)| ler_chaves(*raiz, caminho))
+            .collect()
+    })
+}
+
 /// Atalho para montar uma chave nos testes das fontes.
 #[cfg(test)]
 pub(crate) fn chave(nome: &str, valores: &[(&str, &str)]) -> ChaveLida {

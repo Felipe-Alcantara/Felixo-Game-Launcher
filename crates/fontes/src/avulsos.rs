@@ -6,21 +6,17 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
 use std::thread;
 
-use crate::pasta_de_jogo::{chave_da_pasta, nome_para_exibir, reconhecer_jogo, tamanho_da_pasta};
+use crate::pasta_de_jogo::{
+    chave_da_pasta, nome_para_exibir, reconhecer_jogo, tamanhos_em_paralelo,
+};
 use crate::{Deteccao, ErroFonte, Fonte, JogoDetectado};
 
 const ID_FONTE: &str = "avulsos";
 
 /// Quantos níveis de contêiner a procura atravessa: pasta indicada → `Piratas` → `Ação` → jogo.
 const NIVEIS_DE_CONTEINER: usize = 3;
-
-/// Quantos tamanhos de pasta se calculam ao mesmo tempo. Cada conta lê muitos arquivos; mais
-/// que isso só disputa o disco.
-const CALCULOS_EM_PARALELO: usize = 8;
 
 pub struct Avulsos {
     pastas: Vec<PathBuf>,
@@ -159,27 +155,6 @@ fn e_pasta_do_sistema(pasta: &Path) -> bool {
         .is_some_and(|nome| {
             nome.starts_with('$') || nome.starts_with('.') || nome == "system volume information"
         })
-}
-
-/// Calcula o tamanho de cada pasta com poucas threads, mantendo a ordem da entrada.
-fn tamanhos_em_paralelo(pastas: &[PathBuf]) -> Vec<Option<u64>> {
-    let proximo = AtomicUsize::new(0);
-    let resultados = Mutex::new(vec![None; pastas.len()]);
-    thread::scope(|escopo| {
-        for _ in 0..CALCULOS_EM_PARALELO.min(pastas.len()) {
-            escopo.spawn(|| loop {
-                let indice = proximo.fetch_add(1, Ordering::Relaxed);
-                let Some(pasta) = pastas.get(indice) else {
-                    break;
-                };
-                let tamanho = tamanho_da_pasta(pasta, &|| false);
-                if let Ok(mut resultados) = resultados.lock() {
-                    resultados[indice] = tamanho;
-                }
-            });
-        }
-    });
-    resultados.into_inner().unwrap_or_default()
 }
 
 #[cfg(test)]

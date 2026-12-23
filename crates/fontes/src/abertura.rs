@@ -61,6 +61,38 @@ pub fn abrir_executavel(
     }
 }
 
+/// Inicia `executavel` com um único argumento repassado **literalmente** ao Windows, sem o
+/// escape que a biblioteca padrão aplicaria. A Battle.net só entende `--exec="launch Pro"` com
+/// as aspas dentro do argumento; o escape normal as trocaria por `\"`.
+#[cfg(windows)]
+pub fn abrir_com_argumento_literal(executavel: &Path, argumento: &str) -> Result<(), ErroFonte> {
+    use std::os::windows::process::CommandExt;
+
+    if !executavel.is_file() {
+        return Err(ErroFonte::ExecutavelAusente(executavel.to_path_buf()));
+    }
+    let mut comando = Command::new(executavel);
+    comando
+        .raw_arg(argumento)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(pasta) = executavel.parent().filter(|pasta| pasta.is_dir()) {
+        comando.current_dir(pasta);
+    }
+    let mut filho = comando.spawn().map_err(ErroFonte::Abrir)?;
+    thread::spawn(move || {
+        let _ = filho.wait();
+    });
+    Ok(())
+}
+
+/// Só o Windows tem esse jeito de repassar argumentos; nos outros sistemas não há launcher que o exija.
+#[cfg(not(windows))]
+pub fn abrir_com_argumento_literal(_executavel: &Path, _argumento: &str) -> Result<(), ErroFonte> {
+    Err(ErroFonte::SemLauncher)
+}
+
 /// Existe e dá para tentar iniciar: arquivo comum ou pacote `.app` no macOS.
 fn existe_como_programa(caminho: &Path) -> bool {
     if cfg!(target_os = "macos") && caminho.is_dir() {

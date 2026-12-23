@@ -7,6 +7,9 @@
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex;
+use std::thread;
 
 /// Quantos níveis de subpasta a escolha do executável olha. Jogos guardam o programa na raiz,
 /// em `bin/` ou em `Binaries/Win64/`; mais fundo que isso já é material do jogo, não o programa.
@@ -399,6 +402,31 @@ pub fn tamanho_da_pasta(pasta: &Path, cancelar: &dyn Fn() -> bool) -> Option<u64
         }
     }
     Some(total)
+}
+
+/// Quantos tamanhos de pasta se calculam ao mesmo tempo. Cada conta lê muitos arquivos; mais
+/// que isso só disputa o disco.
+const CALCULOS_EM_PARALELO: usize = 8;
+
+/// Calcula o tamanho de cada pasta com poucas threads, mantendo a ordem da entrada.
+pub fn tamanhos_em_paralelo(pastas: &[PathBuf]) -> Vec<Option<u64>> {
+    let proximo = AtomicUsize::new(0);
+    let resultados = Mutex::new(vec![None; pastas.len()]);
+    thread::scope(|escopo| {
+        for _ in 0..CALCULOS_EM_PARALELO.min(pastas.len()) {
+            escopo.spawn(|| loop {
+                let indice = proximo.fetch_add(1, Ordering::Relaxed);
+                let Some(pasta) = pastas.get(indice) else {
+                    break;
+                };
+                let tamanho = tamanho_da_pasta(pasta, &|| false);
+                if let Ok(mut resultados) = resultados.lock() {
+                    resultados[indice] = tamanho;
+                }
+            });
+        }
+    });
+    resultados.into_inner().unwrap_or_default()
 }
 
 /// Este nome de arquivo denuncia um jogo instalado à mão? (marcadores de `FONTES-DE-JOGOS.md`)
