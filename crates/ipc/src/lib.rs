@@ -12,7 +12,8 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 #[serde(tag = "codigo", content = "detalhe", rename_all = "snake_case")]
 pub enum ErroApp {
-    Biblioteca(String),
+    /// Sem detalhe: o texto do banco ou do disco é interno e fica só no registro.
+    Biblioteca,
     JogoNaoEncontrado,
     JogoIndisponivel,
     FonteDesconhecida(String),
@@ -43,7 +44,11 @@ impl From<ErroBiblioteca> for ErroApp {
             ErroBiblioteca::FonteDesconhecida(fonte) => Self::FonteDesconhecida(fonte),
             ErroBiblioteca::PastaInvalida(motivo) => Self::PastaInvalida(motivo),
             ErroBiblioteca::Fonte(erro) => Self::Abrir(erro.to_string()),
-            outro => Self::Biblioteca(outro.to_string()),
+            outro => {
+                // shortcut: o detalhe só vai à saída de erro; gravar em arquivo quando houver logs.
+                eprintln!("erro da biblioteca: {outro}");
+                Self::Biblioteca
+            }
         }
     }
 }
@@ -110,11 +115,8 @@ mod testes {
 
     #[test]
     fn erros_com_detalhe_levam_codigo_e_detalhe() {
-        let json = serde_json::to_value(ErroApp::Biblioteca("disco cheio".into())).unwrap();
-        assert_eq!(
-            json,
-            json!({ "codigo": "biblioteca", "detalhe": "disco cheio" })
-        );
+        let json = serde_json::to_value(ErroApp::Interno("falhou".into())).unwrap();
+        assert_eq!(json, json!({ "codigo": "interno", "detalhe": "falhou" }));
     }
 
     #[test]
@@ -138,11 +140,19 @@ mod testes {
         );
         let da_fonte = de(ErroBiblioteca::Fonte(ErroFonte::IdInvalido("1;2".into())));
         assert_eq!(da_fonte["codigo"], "abrir");
-        assert_eq!(de(ErroBiblioteca::VersaoFutura(9))["codigo"], "biblioteca");
+        // Banco, disco e versão futura não levam texto interno para a tela.
+        let interno = std::io::Error::other("tabela jogos em C:/x");
+        for erro in [
+            ErroBiblioteca::Pasta(interno),
+            ErroBiblioteca::VersaoFutura(9),
+        ] {
+            assert_eq!(de(erro), json!({ "codigo": "biblioteca" }));
+        }
     }
 
     #[test]
     fn entrada_acima_do_limite_e_recusada() {
+        assert_eq!(limitar("", LIMITE_DA_BUSCA).unwrap(), "");
         let no_limite = "a".repeat(LIMITE_DA_BUSCA);
         assert_eq!(limitar(&no_limite, LIMITE_DA_BUSCA).unwrap(), no_limite);
         let erro = limitar(&"a".repeat(LIMITE_DA_BUSCA + 1), LIMITE_DA_BUSCA).unwrap_err();
@@ -150,6 +160,11 @@ mod testes {
             serde_json::to_value(erro).unwrap(),
             json!({ "codigo": "entrada_muito_longa" })
         );
+    }
+
+    #[test]
+    fn ordem_desconhecida_e_recusada_na_entrada() {
+        assert!(serde_json::from_str::<felixo_biblioteca::Ordem>("\"; DROP\"").is_err());
     }
 
     #[test]

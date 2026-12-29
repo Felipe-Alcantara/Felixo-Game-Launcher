@@ -110,6 +110,11 @@ export function mensagemDeErro(erro: unknown, idioma: Idioma): string {
       return traduzir(idioma, "erro_entrada_muito_longa");
     case "pasta_invalida":
       return traduzir(idioma, "erro_pasta_invalida", { detalhe });
+    case "biblioteca":
+      // O núcleo não manda o detalhe do banco; um que venha ainda aparece.
+      return detalhe
+        ? traduzir(idioma, "erro_generico", { detalhe })
+        : traduzir(idioma, "erro_biblioteca");
     default:
       return traduzir(idioma, "erro_generico", { detalhe: detalhe || codigo || "?" });
   }
