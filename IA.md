@@ -19,7 +19,7 @@
 - **Próximo passo:** nova Release e teste do botão Jogar de ponta a ponta; depois, fontes da Fase 3.
 - **Risco aberto:** Epic e GOG nunca conferidas contra instalação real; Steam nunca aberta de ponta a ponta.
 - **Risco aberto:** a biblioteca gravada pela `main` (esquema v3) não abre na v0.1.0.
-- **Risco aberto:** a abertura pelo executável não recusa programa fora da pasta de instalação.
+- **Risco aberto:** a janela perdeu o `core:default` do Tauri; falta conferir a tela e o seletor de pasta com o aplicativo aberto, antes da próxima Release.
 
 **Compactação sem perda:** quando este arquivo passar de 500 linhas, mover as entradas datadas mais antigas, na íntegra e sem editar, para `docs/ia-archive/IA-ARCHIVE-<ano>.md` e deixar aqui um ponteiro datado. Mover, nunca apagar.
 
@@ -350,3 +350,14 @@
 - **Dependência:** `pytest` 9.0.3, que corrige PYSEC-2026-1845.
 - **Validação:** 64 testes; no Windows, status, saída redirecionada e primeira execução (com e sem `uv`) rodados de verdade.
 - **Não conferido:** `tauri dev`, abrir e parar o aplicativo e `npm ci` pelo menu (só com dublê); Linux e macOS ficam para o CI.
+
+---
+
+## 29/12/2026 — Segurança do IPC, abertura pelo executável e amostras das fontes
+
+- **Agente:** Rust do launcher (Claude) · **Repositório:** Felixo-Game-Launcher
+- **Mudança:** dependências com falha conhecida atualizadas (`serde_json`, `url`, `cookie` e `libsqlite3-sys`, pelo `rusqlite` 0.41); a interface tratada como fronteira de confiança, com busca limitada a 256 bytes e caminho a 4096, e permissões da janela reduzidas; erro de banco chega à tela só como `biblioteca`.
+- **Decisão:** o executável só é aberto se ficar dentro da pasta do jogo depois de resolvidos os links; a GOG ignora caminho de fora e a Epic recusa `InstallLocation` suspeito. Um jogo cujo executável é um link para fora da própria pasta passa a ser recusado.
+- **Amostras:** em `crates/fontes/amostras/`, a Steam com o formato real e valores inventados, e a Epic pela documentação, ainda não conferida contra arquivo real.
+- **Validação:** testes dos três crates, `clippy` com avisos como erro e `fmt` no Windows; 22 testes da interface; mutação no bit de "instalado" e no limite de tamanho reprovada pelos testes.
+- **Não conferido:** o aplicativo aberto (tela e seletor de pasta) e Linux e macOS, que ficam para o CI.
