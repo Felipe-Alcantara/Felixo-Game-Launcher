@@ -1,0 +1,4 @@
+contact_links:
+  - name: Vulnerabilidade de segurança / Security vulnerability
+    url: https://github.com/Felipe-Alcantara/Felixo-Game-Launcher/security/advisories/new
+    about: Aviso privado; não abra issue pública. / Private report; do not open a public issue.
