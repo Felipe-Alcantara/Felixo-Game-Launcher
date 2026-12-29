@@ -546,4 +546,99 @@ mod testes {
             );
         }
     }
+
+    /// Amostras no formato que a Steam grava (ver `amostras/LEIA.md`); os valores são inventados.
+    const AMOSTRAS: [(&str, &str); 5] = [
+        (
+            "900010",
+            include_str!("../amostras/steam/appmanifest_900010.acf"),
+        ),
+        (
+            "900020",
+            include_str!("../amostras/steam/appmanifest_900020.acf"),
+        ),
+        (
+            "900030",
+            include_str!("../amostras/steam/appmanifest_900030.acf"),
+        ),
+        (
+            "900040",
+            include_str!("../amostras/steam/appmanifest_900040.acf"),
+        ),
+        (
+            "900050",
+            include_str!("../amostras/steam/appmanifest_900050.acf"),
+        ),
+    ];
+
+    fn montar_amostras(tmp: &Path, alterar: impl Fn(&str) -> String) -> Steam {
+        let (raiz, outra) = (tmp.join("steam"), tmp.join("outra"));
+        fs::create_dir_all(raiz.join("steamapps")).unwrap();
+        fs::create_dir_all(outra.join("steamapps")).unwrap();
+        let escapar = |p: &Path| p.to_string_lossy().replace('\\', "\\\\");
+        let vdf = include_str!("../amostras/steam/libraryfolders.vdf")
+            .replace("{RAIZ}", &escapar(&raiz))
+            .replace("{OUTRA}", &escapar(&outra));
+        escrever_vdf(&raiz, &vdf);
+        for (appid, texto) in AMOSTRAS {
+            let biblioteca = if appid == "900030" { &outra } else { &raiz };
+            let arquivo = biblioteca
+                .join("steamapps")
+                .join(format!("appmanifest_{appid}.acf"));
+            fs::write(arquivo, alterar(texto)).unwrap();
+        }
+        fs::create_dir_all(raiz.join("steamapps/common/Aventura de Tijolos")).unwrap();
+        Steam::com_raizes(vec![raiz])
+    }
+
+    #[test]
+    fn amostras_da_steam_mantem_o_resultado() {
+        let tmp = TempDir::new().unwrap();
+
+        let resultado = montar_amostras(tmp.path(), str::to_owned).detectar();
+
+        assert!(resultado.avisos.is_empty(), "{:?}", resultado.avisos);
+        let lidos: Vec<_> = resultado
+            .jogos
+            .iter()
+            .map(|j| {
+                let pasta = j.pasta.as_ref().unwrap().file_name().unwrap();
+                (
+                    j.id_externo.as_str(),
+                    j.nome.as_str(),
+                    pasta.to_str().unwrap(),
+                    j.tamanho_bytes,
+                    j.disponivel,
+                )
+            })
+            .collect();
+        #[rustfmt::skip]
+        let esperados = [
+            ("900010", "Aventura de Tijolos® Galáxia™", "Aventura de Tijolos", Some(4_294_967_296), true),
+            ("900020", "Corrida das Marés", "CorridaDasMares", Some(8_589_934_592), false),
+            ("900030", "Torre: Edição Definitiva", "Torre Definitiva", Some(123_456_789), false),
+            ("900040", "Vale dos Ventos", "ValeDosVentos", Some(987_654_321), false),
+            ("900050", "Último Farol", "Ultimo Farol", Some(2_147_483_648), false),
+        ];
+        assert_eq!(lidos, esperados);
+        assert!(resultado.jogos.iter().all(|j| j.executavel.is_none()));
+    }
+
+    #[test]
+    fn amostra_sem_o_bit_de_instalado_nao_e_listada() {
+        let tmp = TempDir::new().unwrap();
+        // 1026: atualização pendente e pausada, sem o bit 4.
+        let steam = montar_amostras(tmp.path(), |texto| {
+            ["4", "6", "516", "1542", "1574"]
+                .iter()
+                .fold(texto.to_owned(), |t, f| {
+                    t.replace(
+                        &format!("\"StateFlags\"\t\t\"{f}\""),
+                        "\"StateFlags\"\t\t\"1026\"",
+                    )
+                })
+        });
+
+        assert!(steam.detectar().jogos.is_empty());
+    }
 }

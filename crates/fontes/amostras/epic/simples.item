@@ -1,0 +1,28 @@
+{
+	"FormatVersion": 0,
+	"bIsIncompleteInstall": false,
+	"LaunchCommand": "",
+	"LaunchExecutable": "Orbita.exe",
+	"ManifestLocation": "{INSTALACAO}/.egstore",
+	"bIsApplication": true,
+	"bIsExecutable": true,
+	"bIsManaged": false,
+	"bNeedsValidation": false,
+	"bRequiresAuth": true,
+	"bCanRunOffline": true,
+	"AppCategories": [
+		"public",
+		"games",
+		"applications"
+	],
+	"DisplayName": "Estação Órbita",
+	"InstallationGuid": "00000000000000000000000000000000",
+	"InstallLocation": "{INSTALACAO}",
+	"InstallSize": 750000000,
+	"MainGameAppName": "a1b2c3d4e5",
+	"MainGameCatalogItemId": "00000000000000000000000000000000",
+	"AppName": "a1b2c3d4e5",
+	"AppVersionString": "1.0.0",
+	"CatalogItemId": "00000000000000000000000000000000",
+	"CatalogNamespace": "amostra"
+}

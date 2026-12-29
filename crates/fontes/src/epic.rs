@@ -436,6 +436,46 @@ mod testes {
     }
 
     #[test]
+    fn amostras_da_epic_mantem_o_resultado() {
+        let tmp = TempDir::new().unwrap();
+        let (manifestos, instalacao) = (tmp.path().join("m"), tmp.path().join("jogo"));
+        fs::create_dir_all(&instalacao).unwrap();
+        let caminho = instalacao.to_string_lossy().replace('\\', "\\\\");
+        for (nome, texto) in [
+            ("base.item", include_str!("../amostras/epic/base.item")),
+            (
+                "simples.item",
+                include_str!("../amostras/epic/simples.item"),
+            ),
+        ] {
+            gravar(&manifestos, nome, &texto.replace("{INSTALACAO}", &caminho));
+        }
+
+        let resultado = Epic::com_pastas(vec![manifestos]).detectar();
+
+        assert!(resultado.avisos.is_empty(), "{:?}", resultado.avisos);
+        let lidos: Vec<_> = resultado
+            .jogos
+            .iter()
+            .map(|j| {
+                (
+                    j.id_externo.as_str(),
+                    j.nome.as_str(),
+                    j.executavel.clone(),
+                    j.tamanho_bytes,
+                    j.disponivel,
+                )
+            })
+            .collect();
+        #[rustfmt::skip]
+        let esperados = [
+            ("a1b2c3d4e5", "Estação Órbita", Some(instalacao.join("Orbita.exe")), Some(750_000_000), true),
+            ("AmostraBase", "Ilha de Cobre™", Some(instalacao.join("Binaries/Win64/Ilha.exe")), Some(5_000_000_000), true),
+        ];
+        assert_eq!(lidos, esperados);
+    }
+
+    #[test]
     fn so_aceita_ids_de_jogo_na_url_de_abertura() {
         assert_eq!(
             url_de_abertura("Fortnite").unwrap(),

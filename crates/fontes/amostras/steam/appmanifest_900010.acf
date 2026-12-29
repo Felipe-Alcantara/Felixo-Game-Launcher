@@ -1,0 +1,49 @@
+"AppState"
+{
+	"appid"		"900010"
+	"universe"		"1"
+	"LauncherPath"		"C:\\Program Files (x86)\\Steam\\steam.exe"
+	"name"		"Aventura de Tijolos® Galáxia™"
+	"StateFlags"		"4"
+	"installdir"		"Aventura de Tijolos"
+	"LastUpdated"		"1700000000"
+	"LastPlayed"		"0"
+	"SizeOnDisk"		"4294967296"
+	"StagingSize"		"0"
+	"buildid"		"1000000"
+	"LastOwner"		"0"
+	"DownloadType"		"1"
+	"UpdateResult"		"0"
+	"BytesToDownload"		"1048576"
+	"BytesDownloaded"		"524288"
+	"BytesToStage"		"2097152"
+	"BytesStaged"		"0"
+	"TargetBuildID"		"1000000"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"InstalledDepots"
+	{
+		"900001"
+		{
+			"manifest"		"1111111111111111111"
+			"size"		"4294967296"
+		}
+	}
+	"InstallScripts"
+	{
+		"900001"		"installscript.vdf"
+	}
+	"SharedDepots"
+	{
+		"228988"		"228980"
+	}
+	"UserConfig"
+	{
+		"language"		"brazilian"
+	}
+	"MountedConfig"
+	{
+		"language"		"brazilian"
+	}
+}

@@ -1,0 +1,28 @@
+{
+	"FormatVersion": 0,
+	"bIsIncompleteInstall": false,
+	"LaunchCommand": "",
+	"LaunchExecutable": "Binaries/Win64/Ilha.exe",
+	"ManifestLocation": "{INSTALACAO}/.egstore",
+	"bIsApplication": true,
+	"bIsExecutable": true,
+	"bIsManaged": false,
+	"bNeedsValidation": false,
+	"bRequiresAuth": true,
+	"bCanRunOffline": true,
+	"AppCategories": [
+		"public",
+		"games",
+		"applications"
+	],
+	"DisplayName": "Ilha de Cobre™",
+	"InstallationGuid": "00000000000000000000000000000000",
+	"InstallLocation": "{INSTALACAO}",
+	"InstallSize": 5000000000,
+	"MainGameAppName": "AmostraBase",
+	"MainGameCatalogItemId": "00000000000000000000000000000000",
+	"AppName": "AmostraBase",
+	"AppVersionString": "1.0.0",
+	"CatalogItemId": "00000000000000000000000000000000",
+	"CatalogNamespace": "amostra"
+}
