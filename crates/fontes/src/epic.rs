@@ -6,7 +6,7 @@
 
 use std::fs;
 use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 
@@ -154,6 +154,16 @@ fn jogo_do_item(item: Item, rotulo: &str) -> Result<Option<JogoDetectado>, Strin
         return Ok(None);
     }
     let pasta = PathBuf::from(local);
+    // Vem de um arquivo de terceiros e vira a raiz do que pode ser aberto: nada de caminho
+    // relativo, com `..` ou um disco inteiro.
+    if !pasta.is_absolute()
+        || pasta.parent().is_none()
+        || pasta
+            .components()
+            .any(|parte| parte == Component::ParentDir)
+    {
+        return Err(format!("{rotulo}: InstallLocation inválido"));
+    }
     let executavel = item
         .launch_executable
         .as_deref()
@@ -393,6 +403,36 @@ mod testes {
         );
         assert_eq!(por_id("Fuga").executavel, None);
         assert_eq!(por_id("Abs").executavel, None);
+    }
+
+    #[test]
+    fn install_location_suspeito_vira_aviso_e_nao_jogo() {
+        let tmp = TempDir::new().unwrap();
+        let manifestos = tmp.path().join("m");
+        let raiz_do_disco = tmp.path().ancestors().last().unwrap().to_path_buf();
+        let ruins = [
+            PathBuf::new(),
+            PathBuf::from("relativa/Jogo"),
+            tmp.path().join("Jogo").join(".."),
+            raiz_do_disco,
+        ];
+        for (i, local) in ruins.iter().enumerate() {
+            let id = format!("Ruim{i}");
+            gravar(
+                &manifestos,
+                &format!("{id}.item"),
+                &item(&id, "X", local, ""),
+            );
+        }
+
+        let resultado = Epic::com_pastas(vec![manifestos]).detectar();
+
+        assert!(resultado.jogos.is_empty(), "{:?}", resultado.jogos);
+        assert_eq!(resultado.avisos.len(), ruins.len());
+        assert!(resultado
+            .avisos
+            .iter()
+            .all(|a| a.contains("InstallLocation")));
     }
 
     #[test]

@@ -366,6 +366,40 @@ mod testes {
         assert!(resultado.jogos.is_empty() && resultado.avisos.is_empty());
     }
 
+    /// Atalho de pasta que não exige privilégio: junção no Windows, link simbólico nos demais.
+    fn ligar_pasta(alvo: &Path, ligacao: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(alvo, ligacao).unwrap();
+        #[cfg(windows)]
+        assert!(std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([ligacao, alvo])
+            .output()
+            .unwrap()
+            .status
+            .success());
+    }
+
+    #[test]
+    fn nada_fora_das_pastas_indicadas_e_lido_nem_por_link() {
+        let tmp = TempDir::new().unwrap();
+        let (jogos, fora) = (tmp.path().join("Jogos"), tmp.path().join("Fora"));
+        programa(&fora.join("Secreto"), "Secreto", 5_000);
+        programa(&jogos.join("Real"), "Real", 10);
+        fs::create_dir_all(jogos.join("SoAtalho")).unwrap();
+        // Link no nível dos jogos, dentro de um jogo e como único caminho até um programa.
+        ligar_pasta(&fora, &jogos.join("Atalho"));
+        ligar_pasta(&fora.join("Secreto"), &jogos.join("Real").join("bin"));
+        ligar_pasta(&fora.join("Secreto"), &jogos.join("SoAtalho").join("bin"));
+
+        let resultado = Avulsos::com_pastas(vec![jogos.clone()]).detectar();
+
+        assert_eq!(nomes(&resultado), ["Real"], "{:?}", resultado.jogos);
+        let jogo = &resultado.jogos[0];
+        assert!(jogo.executavel.as_ref().unwrap().starts_with(&jogos));
+        assert_eq!(jogo.tamanho_bytes, Some(10));
+    }
+
     #[test]
     fn avulsos_nao_tem_launcher_e_so_observa_pastas_que_existem() {
         let tmp = TempDir::new().unwrap();
