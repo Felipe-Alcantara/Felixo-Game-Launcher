@@ -48,3 +48,29 @@ jobs:
             e o macOS pode pedir para abrir pelo menu de contexto. Veja o README para os detalhes.
           releaseDraft: false
           prerelease: true
+
+  # Só roda com os três sistemas publicados, para a lista ter todos os arquivos.
+  finalizar:
+    name: somas e notas
+    needs: publicar
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publicar o SHA256SUMS.txt e as notas
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release download "$TAG" --dir "$RUNNER_TEMP/anexos"
+          (cd "$RUNNER_TEMP/anexos" &&
+            find . -type f ! -name SHA256SUMS.txt -printf '%P\0' | sort -z | xargs -0 sha256sum -- \
+              > "$RUNNER_TEMP/SHA256SUMS.txt")
+          python3 -m scripts.versao.notas_versao "$TAG" > "$RUNNER_TEMP/notas.md"
+          gh release upload "$TAG" "$RUNNER_TEMP/SHA256SUMS.txt" --clobber
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notas.md"

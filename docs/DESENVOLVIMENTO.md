@@ -124,3 +124,9 @@ cargo install cargo-audit --version 0.23.0 --locked && cargo audit
 Cada lote só entra depois do gate completo **e** de abrir o aplicativo em cada sistema entregue (o SQLite embutido do `rusqlite` é compilado por sistema), conferindo o tamanho do pacote e o tempo de abertura. Antes de uma Release, o CI do commit que vai receber a tag precisa estar verde.
 
 **Adiamento.** Registre no `IA.md`: o que ficou para trás, o motivo, o risco aceito e quando rever. Ignorar um aviso no `cargo audit` ou no `pip-audit` exige o mesmo registro, com o identificador.
+
+## Release: somas e notas
+
+A tag `v*` publica os instaladores; depois que os três sistemas terminam, o job `somas e notas` anexa o `SHA256SUMS.txt` e escreve o texto da Release com os commits desde a tag anterior e os títulos novos do `IA.md`. Para ver as notas antes de criar a tag, troque-a por `HEAD`: `uv run python -m scripts.versao.notas_versao HEAD`.
+
+Para conferir um download, compare o arquivo com o `SHA256SUMS.txt` da mesma Release: `sha256sum --ignore-missing -c SHA256SUMS.txt` (Linux), `shasum -a 256 <arquivo>` (macOS) ou `Get-FileHash <arquivo>` (Windows). A soma mostra que o arquivo é o que o CI publicou; não substitui a assinatura de código.
