@@ -18,6 +18,8 @@ def sem_efeitos_reais(monkeypatch):
     monkeypatch.setattr(start_app.subprocess, "call", proibido)
     monkeypatch.setattr(start_app.subprocess, "Popen", proibido)
     monkeypatch.setattr(start_app.os, "kill", proibido)
+    # Em vários sistemas, platform.platform() abre um programa (ver, uname).
+    monkeypatch.setattr(start_app.platform, "platform", lambda: "Sistema-de-teste")
     monkeypatch.setattr(start_app, "pids_do_app", lambda: [])
     monkeypatch.setattr(start_app, "porta_em_uso", lambda porta: False)
     monkeypatch.setattr(start_app, "app_instalado", lambda: None)
