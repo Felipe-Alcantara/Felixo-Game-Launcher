@@ -106,6 +106,8 @@ export function mensagemDeErro(erro: unknown, idioma: Idioma): string {
       return traduzir(idioma, "erro_jogo_nao_encontrado");
     case "fora_do_tauri":
       return traduzir(idioma, "erro_fora_do_tauri");
+    case "entrada_muito_longa":
+      return traduzir(idioma, "erro_entrada_muito_longa");
     case "pasta_invalida":
       return traduzir(idioma, "erro_pasta_invalida", { detalhe });
     default:

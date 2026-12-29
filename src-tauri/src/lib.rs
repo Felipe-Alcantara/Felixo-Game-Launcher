@@ -11,7 +11,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use felixo_biblioteca::{Biblioteca, Filtro, Jogo, Ordem};
 use felixo_fontes::{detectar_todas, fontes_do_sistema};
-use felixo_ipc::{listar_fontes, Atualizacao, ErroApp, InfoDaFonte};
+use felixo_ipc::{
+    limitar, listar_fontes, Atualizacao, ErroApp, InfoDaFonte, LIMITE_DA_BUSCA, LIMITE_DO_CAMINHO,
+};
 use tauri::{Manager, State};
 
 struct Estado {
@@ -72,6 +74,9 @@ async fn listar_jogos(
     busca: Option<String>,
     ordem: Option<Ordem>,
 ) -> Result<Vec<Jogo>, ErroApp> {
+    if let Some(busca) = &busca {
+        limitar(busca, LIMITE_DA_BUSCA)?;
+    }
     let filtro = Filtro {
         busca,
         ordem: ordem.unwrap_or_default(),
@@ -106,14 +111,14 @@ async fn listar_pastas_avulsas(estado: State<'_, Estado>) -> Result<Vec<String>,
 async fn adicionar_pasta_avulsa(estado: State<'_, Estado>, pasta: String) -> Result<bool, ErroApp> {
     Ok(estado
         .biblioteca()
-        .adicionar_pasta_avulsa(Path::new(pasta.trim()))?)
+        .adicionar_pasta_avulsa(Path::new(limitar(pasta.trim(), LIMITE_DO_CAMINHO)?))?)
 }
 
 #[tauri::command]
 async fn remover_pasta_avulsa(estado: State<'_, Estado>, pasta: String) -> Result<usize, ErroApp> {
     Ok(estado
         .biblioteca()
-        .remover_pasta_avulsa(Path::new(pasta.trim()))?)
+        .remover_pasta_avulsa(Path::new(limitar(pasta.trim(), LIMITE_DO_CAMINHO)?))?)
 }
 
 pub fn run() {

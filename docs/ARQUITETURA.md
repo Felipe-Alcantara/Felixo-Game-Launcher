@@ -18,6 +18,8 @@
 
 Só `fontes` lê arquivos de lojas. Só `acoes` altera arquivos. Só a borda fala com a interface.
 
+A interface é tratada como fronteira de confiança. Todo texto que um comando recebe tem limite (`felixo_ipc::limitar`: 256 bytes na busca, 4096 num caminho) e o que passa é recusado. A janela só tem a permissão `dialog:allow-open`, sem `core:default`; usar uma API nova do Tauri na tela exige acrescentar a permissão dela em `src-tauri/capabilities/default.json`.
+
 ## Contrato de uma fonte
 
 ```rust

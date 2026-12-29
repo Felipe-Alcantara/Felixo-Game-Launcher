@@ -19,6 +19,20 @@ pub enum ErroApp {
     PastaInvalida(String),
     Abrir(String),
     Interno(String),
+    EntradaMuitoLonga,
+}
+
+/// Maior busca aceita da interface, em bytes. Nenhum nome de jogo chega perto disso.
+pub const LIMITE_DA_BUSCA: usize = 256;
+/// Maior caminho de pasta aceito, em bytes (o `PATH_MAX` do Linux).
+pub const LIMITE_DO_CAMINHO: usize = 4096;
+
+/// A interface é uma fronteira de confiança: o que passa do limite é recusado, não cortado.
+pub fn limitar(texto: &str, limite: usize) -> Result<&str, ErroApp> {
+    if texto.len() > limite {
+        return Err(ErroApp::EntradaMuitoLonga);
+    }
+    Ok(texto)
 }
 
 impl From<ErroBiblioteca> for ErroApp {
@@ -125,6 +139,17 @@ mod testes {
         let da_fonte = de(ErroBiblioteca::Fonte(ErroFonte::IdInvalido("1;2".into())));
         assert_eq!(da_fonte["codigo"], "abrir");
         assert_eq!(de(ErroBiblioteca::VersaoFutura(9))["codigo"], "biblioteca");
+    }
+
+    #[test]
+    fn entrada_acima_do_limite_e_recusada() {
+        let no_limite = "a".repeat(LIMITE_DA_BUSCA);
+        assert_eq!(limitar(&no_limite, LIMITE_DA_BUSCA).unwrap(), no_limite);
+        let erro = limitar(&"a".repeat(LIMITE_DA_BUSCA + 1), LIMITE_DA_BUSCA).unwrap_err();
+        assert_eq!(
+            serde_json::to_value(erro).unwrap(),
+            json!({ "codigo": "entrada_muito_longa" })
+        );
     }
 
     #[test]

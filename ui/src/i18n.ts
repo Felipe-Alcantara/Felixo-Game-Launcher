@@ -32,6 +32,7 @@ const ptBR = {
   erro_jogo_nao_encontrado: "Jogo não encontrado na biblioteca.",
   erro_fora_do_tauri: "Esta tela só funciona dentro do aplicativo.",
   erro_pasta_invalida: "Pasta inválida: {detalhe}",
+  erro_entrada_muito_longa: "O texto digitado é longo demais.",
   fonte_avulsos: "Jogos avulsos",
   pastas_titulo: "Pastas de jogos avulsos",
   pastas_ajuda:
@@ -83,6 +84,7 @@ const en: Record<Chave, string> = {
   erro_jogo_nao_encontrado: "Game not found in the library.",
   erro_fora_do_tauri: "This screen only works inside the application.",
   erro_pasta_invalida: "Invalid folder: {detalhe}",
+  erro_entrada_muito_longa: "The text is too long.",
   fonte_avulsos: "Standalone games",
   pastas_titulo: "Standalone game folders",
   pastas_ajuda:

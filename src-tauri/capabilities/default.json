@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissões da janela principal: o básico do Tauri e o seletor de pasta; os comandos do aplicativo são próprios.",
+  "description": "Permissões da janela principal: só o seletor de pasta. Os comandos do aplicativo são próprios e a tela não usa nenhuma API do core do Tauri (eventos, janela, menu), por isso não há core:default.",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["dialog:allow-open"]
 }
