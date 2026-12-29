@@ -22,11 +22,13 @@ Ele **não substitui** as lojas: quem instala e atualiza os jogos continua sendo
 
 ## Fora da v1
 
+Não entram na primeira versão. Ficam como ideias para quem quiser contribuir depois dela (instalar e atualizar jogos continua com as lojas):
+
 - Instalar, baixar e atualizar jogos.
 - Backup e sincronização de saves.
 - Modo TV / controle (Big Picture).
 - Mods, traduções e patches.
-- Login em lojas, sincronização entre computadores e metadados online. Ficam como evolução.
+- Login em lojas, sincronização entre computadores e metadados online.
 
 ## Fases
 
@@ -41,6 +43,17 @@ A ordem é uma proposta e pode ser ajustada. Cada fase termina com algo que roda
 | 4 | Varredura completa em segundo plano e observador de pastas | Sim | A fazer |
 | 5 | Gestão de espaço (duplicados, mover e apagar com travas), organização e histórico de uso | Sim | A fazer |
 | 6 | Linux e macOS: fontes multiplataforma e empacotamento por sistema | Sim | A fazer |
+
+## Ideias para quem quiser contribuir
+
+Melhorias que o projeto poderia receber agora, sem esperar o fim da v1:
+
+- Conferir as fontes Epic e GOG contra uma instalação real e registrar o que foi visto.
+- Abrir os pacotes de Linux e de macOS e contar o que funciona.
+- Permitir ocultar o que os jogos avulsos acham por engano.
+- Escrever a fonte de uma loja ou launcher da Fase 3.
+
+Comece pelo [guia de contribuição](../CONTRIBUTING.md). Abra uma *issue* antes de uma mudança grande.
 
 ## Evolução esperada
 

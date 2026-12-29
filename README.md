@@ -1,29 +1,89 @@
-# Felixo Game Launcher
+# 🎮 Felixo Game Launcher
 
-> Um launcher open source que reúne, num só lugar, os jogos instalados no seu computador — de qualquer loja ou launcher.
+<div align="center">
 
-[Read in English](README.en.md)
+[![CI](https://github.com/Felipe-Alcantara/Felixo-Game-Launcher/actions/workflows/ci.yml/badge.svg)](https://github.com/Felipe-Alcantara/Felixo-Game-Launcher/actions/workflows/ci.yml)
+![Rust](https://img.shields.io/badge/Rust-1.85%2B-orange?style=for-the-badge&logo=rust&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-2-24C8D8?style=for-the-badge&logo=tauri&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Licença](https://img.shields.io/badge/Licen%C3%A7a-MIT-green?style=for-the-badge)
 
-**Estado:** Fase 1 entregue como pré-lançamento (v0.1.0). O aplicativo (Tauri) lista os jogos instalados da Steam, com busca, ordenação por tamanho e atualização ao abrir. O botão Jogar existe, mas ainda não foi testado de ponta a ponta. Veja o [roadmap](docs/ESCOPO-E-ROADMAP.md).
+**Os jogos instalados no seu computador, de várias lojas e pastas, num só lugar.**
 
-## O que é
+[Read in English](README.en.md) · [Como usar](#-como-usar) · [Limites](#-limites-conhecidos) · [Roadmap](docs/ESCOPO-E-ROADMAP.md) · [Contribuir](#-contribuições)
 
-Hoje os jogos ficam espalhados: uma biblioteca em cada loja, outros instalados à mão, alguns em discos diferentes. O Felixo Game Launcher **encontra tudo sozinho**, mostra numa biblioteca única e abre o jogo com um clique.
+</div>
 
-Ele **não instala nem atualiza** jogos: isso continua sendo da loja. O foco é organizar o que já está no seu computador e ajudar a gerenciar o espaço em disco.
+---
 
-## O que a v1 vai ter
+## 📋 Índice
 
-- Detecção automática de Steam, Epic, GOG, Riot, Ubisoft, Battle.net, Rockstar, EA, Microsoft Store, Minecraft, Roblox, osu!, jogos avulsos e emuladores.
-- Abertura híbrida: pelo launcher original e, quando não houver, pelo executável.
-- Gestão de espaço: tamanho por jogo, duplicados, mover e apagar com confirmação dupla e Lixeira.
-- Favoritos, tags, coleções, busca e histórico de uso.
-- Tudo local: sem login em loja e sem enviar nada para a internet.
-- Português e inglês, com binários pelas Releases do GitHub. Windows completo; Linux e macOS com limitações documentadas.
+- [Sobre o projeto](#-sobre-o-projeto)
+- [Estrutura do projeto](#-estrutura-do-projeto)
+- [Funcionalidades](#-funcionalidades)
+- [Documentação](#-documentação)
+- [Como usar](#-como-usar)
+- [Limites conhecidos](#-limites-conhecidos)
+- [Licença](#-licença)
+- [Autor](#-autor)
+- [Contribuições](#-contribuições)
 
-## Baixar
+---
 
-A [Release v0.1.0](https://github.com/Felipe-Alcantara/Felixo-Game-Launcher/releases/tag/v0.1.0) é um **pré-lançamento sem assinatura de código**.
+## 📋 Sobre o projeto
+
+Os jogos costumam ficar espalhados: uma biblioteca em cada loja, outros instalados à mão, alguns em discos diferentes. O Felixo Game Launcher procura o que já está instalado, mostra numa biblioteca única e tenta abrir o jogo com um clique. Tudo roda no seu computador, sem login em loja e sem enviar dados para a internet.
+
+Ele **não instala nem atualiza** jogos: isso continua sendo da loja.
+
+**Estado:** em desenvolvimento. Há um pré-lançamento (v0.1.0) só com a Steam; o código da branch `main` já tem Epic, GOG, jogos avulsos e abertura híbrida, ainda com os [limites](#-limites-conhecidos) abaixo.
+
+## 📁 Estrutura do projeto
+
+```
+Felixo-Game-Launcher/
+├── 📁 crates/            # Núcleo em Rust
+│   ├── 📁 fontes/        # Uma fonte por loja (Steam, Epic, GOG, avulsos)
+│   ├── 📁 biblioteca/    # Biblioteca local em SQLite
+│   └── 📁 ipc/           # Contrato com a interface
+├── 📁 src-tauri/         # Aplicativo Tauri (borda entre interface e núcleo)
+├── 📁 ui/                # Interface web em TypeScript, pt-BR e en
+├── 📁 docs/              # Decisões, arquitetura, fontes e roadmap
+├── 📁 scripts/           # Ícones e verificação de links
+├── 📁 tests/             # Testes dos scripts em Python
+├── IA.md                 # Memória técnica do projeto
+├── start_app.py          # Menu de entrada
+└── README.md             # Este arquivo
+```
+
+## 🚀 Funcionalidades
+
+O que existe hoje no código:
+
+| Funcionalidade | Situação |
+| --- | --- |
+| Steam: lista os jogos instalados e abre pela Steam | Detecção conferida numa instalação real no Windows; a abertura ainda não foi testada de ponta a ponta |
+| Epic Games: lê os manifestos e abre pelo launcher da Epic | **Não conferida** contra uma instalação real |
+| GOG: lê o registro do Windows e abre pelo executável | Só Windows; **não conferida** contra uma instalação real |
+| Jogos avulsos: cada jogo dentro das pastas que você indicar | Conferido no Windows |
+| Abertura híbrida: pelo launcher e, se ele faltar ou falhar, pelo executável | Conferida no Windows com um jogo sem launcher |
+| Biblioteca local com busca, ordenação (inclusive por tamanho) e atualização ao abrir | Implementada |
+| Interface em português e inglês | Implementada |
+
+## 📖 Documentação
+
+- [Escopo e roadmap](docs/ESCOPO-E-ROADMAP.md)
+- [Decisões da v1](docs/DECISOES.md)
+- [Fontes de jogos](docs/FONTES-DE-JOGOS.md)
+- [Arquitetura](docs/ARQUITETURA.md)
+- [Desenvolvimento: compilar, testar e depurar](docs/DESENVOLVIMENTO.md)
+- [IA.md](IA.md): estado atual e linha do tempo de decisões
+
+## 🎯 Como usar
+
+### Opção 1: baixar o pré-lançamento
+
+A [Release v0.1.0](https://github.com/Felipe-Alcantara/Felixo-Game-Launcher/releases/tag/v0.1.0) é um **pré-lançamento sem assinatura de código** e **só traz a Steam**.
 
 | Sistema | Arquivo | Situação |
 | --- | --- | --- |
@@ -33,29 +93,53 @@ A [Release v0.1.0](https://github.com/Felipe-Alcantara/Felixo-Game-Launcher/rele
 
 Como não há assinatura, o Windows pode mostrar o aviso do SmartScreen e o macOS pode pedir para abrir pelo menu de contexto (botão direito, Abrir). A assinatura está em avaliação.
 
-## Como usar hoje
-
-Requisito: Python 3.11 ou mais novo.
+**Conferir o download:** a partir da próxima versão, cada Release traz um `SHA256SUMS.txt`. Baixe-o para a mesma pasta do instalador e compare:
 
 ```bash
-python start_app.py
+sha256sum --ignore-missing -c SHA256SUMS.txt   # Linux
+shasum -a 256 <arquivo>                        # macOS
 ```
 
-O menu confere as ferramentas necessárias para construir o aplicativo (Git, Node.js e Rust) e mostra o que falta. O CI testa o menu em Windows, Linux e macOS.
+```powershell
+Get-FileHash <arquivo>                         # Windows
+```
 
-## Documentação
+No macOS e no Windows, compare o resultado com a linha do arquivo no `SHA256SUMS.txt`.
 
-- [Escopo e roadmap](docs/ESCOPO-E-ROADMAP.md)
-- [Decisões da v1](docs/DECISOES.md)
-- [Fontes de jogos](docs/FONTES-DE-JOGOS.md)
-- [Arquitetura](docs/ARQUITETURA.md)
-- [Desenvolvimento: compilar, testar e depurar](docs/DESENVOLVIMENTO.md)
-- [IA.md](IA.md) — linha do tempo de decisões
+### Opção 2: rodar pelo código (tem as novidades da `main`)
 
-## Contribuir
+Requisitos: Git, Node.js 22 ou mais novo, Rust e as ferramentas de compilação do seu sistema, descritas em [Desenvolvimento](docs/DESENVOLVIMENTO.md).
 
-Veja o [guia de contribuição](CONTRIBUTING.md). Adaptadores para novas lojas são bem-vindos.
+```bash
+git clone https://github.com/Felipe-Alcantara/Felixo-Game-Launcher.git
+cd Felixo-Game-Launcher
+npm ci
+npm run tauri -- dev
+```
 
-## Licença
+Com Python 3.11 ou mais novo, `python start_app.py` abre um menu que mostra quais ferramentas faltam. Esse menu ainda não abre o aplicativo.
+
+## 🚧 Limites conhecidos
+
+- O botão Jogar ainda não foi testado de ponta a ponta com a Steam, a Epic nem a GOG.
+- Epic e GOG foram escritas a partir de documentação e testadas só com dados fabricados.
+- Nos jogos avulsos, launchers e ferramentas dentro da pasta podem aparecer como jogos, e ainda não dá para ocultá-los.
+- Riot, Ubisoft, Battle.net, Rockstar, EA, Microsoft Store, Minecraft, Roblox, osu! e emuladores ainda não têm fonte própria.
+- Mover, apagar, duplicados, favoritos, histórico de uso e varredura em segundo plano ainda não existem.
+- A `main` grava a biblioteca num formato mais novo: depois de usá-la, a v0.1.0 se recusa a abrir essa biblioteca.
+
+## 📝 Licença
 
 [MIT](LICENSE).
+
+## 👤 Autor
+
+**Felipe Alcantara** · [@Felipe-Alcantara](https://github.com/Felipe-Alcantara)
+
+## 🤝 Contribuições
+
+O projeto é aberto a quem quiser entrar. Algumas ideias: criar a fonte de uma loja nova, conferir a Epic ou a GOG no seu computador e contar o que viu, abrir os pacotes de Linux ou macOS. Comece pelo [guia de contribuição](CONTRIBUTING.md) e pelas [ideias do roadmap](docs/ESCOPO-E-ROADMAP.md).
+
+---
+
+⭐ Curtiu? Deixe uma estrela no repositório.

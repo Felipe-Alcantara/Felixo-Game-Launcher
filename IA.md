@@ -286,3 +286,12 @@
 - **Incidente, declarado:** o primeiro teste isolou o aplicativo só por `APPDATA` e `LOCALAPPDATA`, e isso não funciona no Windows: o Tauri pergunta a pasta ao sistema. O app gravou na biblioteca real (`%APPDATA%\io.github.felipe-alcantara.game-launcher`), que passou do esquema v1 para o v3. Conferido numa cópia: continuam as mesmas 30 jogos da Steam, nenhum avulso, nenhuma pasta; o banco era o artefato do teste da Release v0.1.0 (última gravação em 05/11). Efeito que fica: esse banco não abre mais na v0.1.0 (`VersaoFutura`). Correção: a variável `FELIXO_GAME_LAUNCHER_DADOS` troca a pasta de dados; foi verificado que a pasta nova é criada e que a biblioteca real não muda (tamanho e data iguais antes e depois).
 - **Não conferido:** Epic e GOG contra uma instalação real (este computador não tem jogos delas; os testes usam manifestos e chaves fabricados). O botão "Procurar…" do seletor nativo (o diálogo do sistema não é dirigível por CDP; o caminho digitado foi testado). Linux e macOS: só pelo CI.
 - **Decisões minhas, para revisão:** só `.exe` conta como programa no Windows; nomes genéricos de pasta usam o da pasta de cima; remover uma pasta tira da biblioteca os avulsos dela (decisão explícita do usuário, ao contrário do disco ausente, que só deixa o jogo indisponível).
+
+---
+
+## 29/12/2026 — README e roadmap na estrutura obrigatória
+
+- **Agente:** documentação do launcher (Claude) · **Repositório:** Felixo-Game-Launcher
+- **Mudança:** README em português e inglês na ordem do guia de README (badges, índice, árvore, funcionalidades com a situação de cada uma, limites, autor, convite), com Epic, GOG, avulsos e abertura híbrida descritos com os limites reais; o roadmap ganhou "Ideias para quem quiser contribuir". O verificador de links passou a conferir âncoras, e dois testes que esperavam que âncoras fossem ignoradas mudaram junto.
+- **Depende de outra entrega:** o trecho sobre `SHA256SUMS.txt` vale a partir da próxima Release.
+- **Não conferido:** `npm ci` e `npm run tauri -- dev` do README não foram executados nesta mudança; a renderização no GitHub (badges e âncoras) também não.
