@@ -34,6 +34,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pytest -q
       - run: uv run python -m scripts.qualidade.verificar_links
+      - run: uv run python -m scripts.versao.subir_versao --conferir
 
   interface:
     name: interface (TypeScript)

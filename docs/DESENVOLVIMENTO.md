@@ -130,3 +130,16 @@ Cada lote só entra depois do gate completo **e** de abrir o aplicativo em cada 
 A tag `v*` publica os instaladores; depois que os três sistemas terminam, o job `somas e notas` anexa o `SHA256SUMS.txt` e escreve o texto da Release com os commits desde a tag anterior e os títulos novos do `IA.md`. Para ver as notas antes de criar a tag, troque-a por `HEAD`: `uv run python -m scripts.versao.notas_versao HEAD`.
 
 Para conferir um download, compare o arquivo com o `SHA256SUMS.txt` da mesma Release: `sha256sum --ignore-missing -c SHA256SUMS.txt` (Linux), `shasum -a 256 <arquivo>` (macOS) ou `Get-FileHash <arquivo>` (Windows). A soma mostra que o arquivo é o que o CI publicou; não substitui a assinatura de código.
+
+## Subir a versão
+
+A versão vive em `package.json`, `package-lock.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `Cargo.lock`. Não edite à mão:
+
+```bash
+uv run python -m scripts.versao.subir_versao 0.2.0     # grava em todos (precisa do npm e do cargo)
+uv run python -m scripts.versao.subir_versao --conferir   # o CI roda isto
+```
+
+Se algo falhar no meio, os arquivos voltam ao que eram. O `cargo update` roda com `--offline`; se faltar o índice, rode `cargo fetch` antes.
+
+Para publicar: suba a versão, registre no `IA.md`, faça o commit, espere o CI verde e só então envie a tag `v<versão>`. A Release para antes de compilar se a tag não bater com os arquivos.
