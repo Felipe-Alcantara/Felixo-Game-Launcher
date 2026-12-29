@@ -29,7 +29,7 @@ pub trait Fonte {
 }
 ```
 
-Uma fonte nova — inclusive de quem contribui — implementa só isto. `detectar` nunca falha: devolve `Deteccao { jogos, avisos }`. Loja não instalada dá lista vazia, e problemas parciais (disco ausente, manifesto corrompido) vão em `avisos`, sem derrubar os demais jogos. A lista de plataformas por fonte entra quando houver a segunda fonte.
+Uma fonte nova — inclusive de quem contribui — implementa só isto (passo a passo em [CRIANDO-UMA-FONTE.md](CRIANDO-UMA-FONTE.md)). `detectar` nunca falha: devolve `Deteccao { jogos, avisos }`. Loja não instalada dá lista vazia, e problemas parciais (disco ausente, manifesto corrompido) vão em `avisos`, sem derrubar os demais jogos. A lista de plataformas por fonte entra quando houver a segunda fonte.
 
 Três pontos do contrato nasceram na Fase 2, com métodos que têm implementação padrão para não quebrar quem já escreveu uma fonte:
 

@@ -76,6 +76,7 @@ O que existe hoje no código:
 - [Decisões da v1](docs/DECISOES.md)
 - [Fontes de jogos](docs/FONTES-DE-JOGOS.md)
 - [Arquitetura](docs/ARQUITETURA.md)
+- [Criando uma fonte](docs/CRIANDO-UMA-FONTE.md): como adicionar uma loja ou launcher
 - [Desenvolvimento: compilar, testar e depurar](docs/DESENVOLVIMENTO.md)
 - [IA.md](IA.md): estado atual e linha do tempo de decisões
 

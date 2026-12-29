@@ -78,6 +78,7 @@ The documents under `docs/` are in Portuguese for now.
 - [v1 decisions](docs/DECISOES.md)
 - [Game sources](docs/FONTES-DE-JOGOS.md)
 - [Architecture](docs/ARQUITETURA.md)
+- [Writing a source](docs/CRIANDO-UMA-FONTE.md): how to add a store or launcher
 - [Development: build, test and debug](docs/DESENVOLVIMENTO.md)
 - [IA.md](IA.md): current state and decision log
 

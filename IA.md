@@ -295,3 +295,11 @@
 - **Mudança:** README em português e inglês na ordem do guia de README (badges, índice, árvore, funcionalidades com a situação de cada uma, limites, autor, convite), com Epic, GOG, avulsos e abertura híbrida descritos com os limites reais; o roadmap ganhou "Ideias para quem quiser contribuir". O verificador de links passou a conferir âncoras, e dois testes que esperavam que âncoras fossem ignoradas mudaram junto.
 - **Depende de outra entrega:** o trecho sobre `SHA256SUMS.txt` vale a partir da próxima Release.
 - **Não conferido:** `npm ci` e `npm run tauri -- dev` do README não foram executados nesta mudança; a renderização no GitHub (badges e âncoras) também não.
+
+---
+
+## 29/12/2026 — Guia para criar uma fonte
+
+- **Agente:** documentação do launcher (Claude) · **Repositório:** Felixo-Game-Launcher
+- **Mudança:** `docs/CRIANDO-UMA-FONTE.md` com contrato, passo a passo e checklist, e uma fonte de brinquedo em `crates/fontes/examples/fonte_exemplo.rs`, ligados a partir do CONTRIBUTING, dos READMEs e da arquitetura.
+- **Não conferido:** o exemplo foi escrito a partir do código atual e **não foi compilado, formatado com `rustfmt` nem executado** (pouca memória no computador). O `clippy --all-targets` do CI o compila.
