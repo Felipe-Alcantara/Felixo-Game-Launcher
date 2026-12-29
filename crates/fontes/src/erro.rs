@@ -17,4 +17,7 @@ pub enum ErroFonte {
 
     #[error("o executável do jogo não existe mais: {}", .0.display())]
     ExecutavelAusente(PathBuf),
+
+    #[error("o executável fica fora da pasta do jogo: {}", .0.display())]
+    ExecutavelForaDaPasta(PathBuf),
 }

@@ -311,6 +311,19 @@ pub(crate) fn dentro_da_pasta(pasta: &Path, relativo: &str) -> Option<PathBuf> {
     seguro.then(|| pasta.join(relativo))
 }
 
+/// Como [`dentro_da_pasta`], aceitando também caminho absoluto que já aponte para dentro dela.
+/// Só compara texto; quem abre confere de novo no disco (`exigir_dentro_da_pasta`).
+pub(crate) fn caminho_do_manifesto(pasta: &Path, texto: &str) -> Option<PathBuf> {
+    let caminho = Path::new(texto);
+    if !caminho.is_absolute() {
+        return dentro_da_pasta(pasta, texto);
+    }
+    let sobe = caminho
+        .components()
+        .any(|parte| parte == Component::ParentDir);
+    (!sobe && esta_dentro(caminho, pasta)).then(|| caminho.to_path_buf())
+}
+
 /// Chave para reconhecer a mesma pasta escrita de jeitos diferentes (o registro do Windows
 /// guarda `c:/steam` e o VDF guarda `C:\Steam`). É só texto, de propósito: perguntar ao disco
 /// (`canonicalize`) custa segundos por consulta quando a unidade está ausente.

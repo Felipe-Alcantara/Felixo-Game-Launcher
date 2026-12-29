@@ -2,6 +2,7 @@
 //! fontes sem launcher (jogos avulsos, emuladores) usam sempre.
 
 use std::ffi::OsString;
+use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::thread;
@@ -11,6 +12,20 @@ use crate::ErroFonte;
 /// Erro do Windows para "a operação pede elevação" (o executável exige administrador).
 #[cfg(windows)]
 const ELEVACAO_NECESSARIA: i32 = 740;
+
+/// Recusa um programa que, resolvidos no disco os links, o `..`, as maiúsculas e as barras, não
+/// fique dentro da pasta do jogo. O caminho vem de dados de terceiros (registro, manifesto, banco).
+pub fn exigir_dentro_da_pasta(executavel: &Path, pasta: Option<&Path>) -> Result<(), ErroFonte> {
+    let real = fs::canonicalize(executavel)
+        .map_err(|_| ErroFonte::ExecutavelAusente(executavel.to_path_buf()))?;
+    let dentro = pasta
+        .and_then(|pasta| fs::canonicalize(pasta).ok())
+        .is_some_and(|pasta| real.starts_with(pasta));
+    if !dentro {
+        return Err(ErroFonte::ExecutavelForaDaPasta(executavel.to_path_buf()));
+    }
+    Ok(())
+}
 
 /// Inicia `executavel` sem esperar por ele.
 ///

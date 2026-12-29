@@ -35,7 +35,7 @@ Uma fonte nova — inclusive de quem contribui — implementa só isto (passo a 
 
 Três pontos do contrato nasceram na Fase 2, com métodos que têm implementação padrão para não quebrar quem já escreveu uma fonte:
 
-- **`JogoDetectado.executavel`** é o plano B da abertura híbrida (decisão 3). A biblioteca chama `abrir` da fonte; se ela responde `ErroFonte::SemLauncher` (a fonte não tem launcher, como os jogos avulsos e a GOG) ou falha ao abrir, e o jogo tem executável, abre por ele. Um `IdInvalido` nunca cai no plano B: é defeito dos dados, não do launcher.
+- **`JogoDetectado.executavel`** é o plano B da abertura híbrida (decisão 3). A biblioteca chama `abrir` da fonte; se ela responde `ErroFonte::SemLauncher` (a fonte não tem launcher, como os jogos avulsos e a GOG) ou falha ao abrir, e o jogo tem executável, abre por ele, desde que o arquivo fique dentro da pasta do jogo depois de resolvidos no disco os links, o `..`, as maiúsculas e as barras (`exigir_dentro_da_pasta`). Um `IdInvalido` nunca cai no plano B: é defeito dos dados, não do launcher.
 - **`generica()`** (padrão `false`) marca as fontes que adivinham pelas pastas em vez de ler o que uma loja registrou. Quando uma fonte de loja e uma genérica acham a mesma pasta, `detectar_todas` mantém só a da loja.
 - **`pastas_observadas()`** (padrão: nenhuma) diz ao observador de pastas da Fase 4 o que vigiar.
 

@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use felixo_fontes::pasta_de_jogo::{chave_da_pasta, esta_dentro};
-use felixo_fontes::{abrir_executavel, Configuracao, ErroFonte, Fonte, JogoDetectado};
+use felixo_fontes::{
+    abrir_executavel, exigir_dentro_da_pasta, Configuracao, ErroFonte, Fonte, JogoDetectado,
+};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
@@ -229,7 +231,7 @@ impl Biblioteca {
     ///
     /// A abertura é híbrida (decisão 3): primeiro pelo launcher da fonte, que mantém login e
     /// anti-cheat; se a fonte não tem launcher ou ele não abre e o jogo tem executável, abre por
-    /// ele. Um identificador inválido nunca cai no plano B: é defeito dos dados, não do launcher.
+    /// ele, desde que fique dentro da pasta do jogo. Um identificador inválido nunca cai no plano B: é defeito dos dados, não do launcher.
     pub fn abrir_jogo(&self, id: i64, fontes: &[Box<dyn Fonte>]) -> Result<(), ErroBiblioteca> {
         let jogo = self.obter(id)?.ok_or(ErroBiblioteca::JogoNaoEncontrado)?;
         if !jogo.disponivel {
@@ -245,6 +247,7 @@ impl Biblioteca {
             Err(erro) => match jogo.executavel.as_deref() {
                 Some(executavel) => {
                     let pasta = jogo.pasta.as_deref().map(Path::new);
+                    exigir_dentro_da_pasta(Path::new(executavel), pasta)?;
                     Ok(abrir_executavel(Path::new(executavel), pasta, &[])?)
                 }
                 None => Err(erro.into()),
@@ -950,6 +953,59 @@ mod testes {
 
         assert!(esperar_o_marcador(tmp.path()), "o executável não rodou");
         assert!(abertos.lock().unwrap().is_empty());
+    }
+
+    /// Atalho de pasta que não exige privilégio: junção no Windows, link simbólico nos demais.
+    fn ligar_pasta(alvo: &Path, ligacao: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(alvo, ligacao).unwrap();
+        #[cfg(windows)]
+        assert!(std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .args([ligacao, alvo])
+            .output()
+            .unwrap()
+            .status
+            .success());
+    }
+
+    #[test]
+    fn executavel_fora_da_pasta_do_jogo_e_recusado() {
+        let tmp = TempDir::new().unwrap();
+        let (pasta, fora) = (tmp.path().join("jogo"), tmp.path().join("fora"));
+        fs::create_dir_all(&pasta).unwrap();
+        fs::create_dir_all(&fora).unwrap();
+        let programa = programa_que_deixa_um_marcador(&fora);
+        let nome = programa.file_name().unwrap();
+        ligar_pasta(&fora, &pasta.join("atalho"));
+
+        for caminho in [
+            programa.clone(),
+            pasta.join("..").join("fora").join(nome),
+            pasta.join("atalho").join(nome),
+        ] {
+            let (b, id) = biblioteca_com_executavel(&pasta, Some(caminho.clone()));
+            let (fontes, _) = fontes_que(Comportamento::SemLauncher);
+            let erro = b.abrir_jogo(id, &fontes).unwrap_err();
+            assert!(
+                matches!(
+                    erro,
+                    ErroBiblioteca::Fonte(ErroFonte::ExecutavelForaDaPasta(_))
+                ),
+                "{caminho:?}: {erro:?}"
+            );
+        }
+        assert!(!fora.join("marcador.txt").exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn no_windows_caixa_e_barras_diferentes_continuam_dentro_da_pasta() {
+        let tmp = TempDir::new().unwrap();
+        let programa = programa_que_deixa_um_marcador(tmp.path());
+        let torto = PathBuf::from(programa.to_string_lossy().replace('\\', "/").to_uppercase());
+
+        exigir_dentro_da_pasta(&torto, Some(tmp.path())).unwrap();
     }
 
     #[test]

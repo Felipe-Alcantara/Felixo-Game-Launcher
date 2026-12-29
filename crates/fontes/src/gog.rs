@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::pasta_de_jogo::dentro_da_pasta;
+use crate::pasta_de_jogo::{caminho_do_manifesto, dentro_da_pasta};
 use crate::registro::{leitor_do_registro, ChaveLida, Leitor, Raiz};
 use crate::{Deteccao, ErroFonte, Fonte, JogoDetectado};
 
@@ -110,10 +110,11 @@ fn jogo_da_chave(chave: &ChaveLida) -> Result<Option<JogoDetectado>, String> {
     let Some(nome) = nome else {
         return Err(format!("{}: sem o nome do jogo", chave.nome));
     };
-    let executavel = chave
-        .texto("exe")
-        .or_else(|| chave.texto("launchCommand"))
-        .map(PathBuf::from)
+    // O registro traz caminho absoluto; o que apontar para fora da instalação não vale.
+    let executavel = ["exe", "launchCommand"]
+        .into_iter()
+        .filter_map(|campo| chave.texto(campo))
+        .find_map(|texto| caminho_do_manifesto(&pasta, texto))
         .or_else(|| info.as_ref().and_then(|i| programa_principal(i, &pasta)));
 
     Ok(Some(JogoDetectado {
@@ -179,6 +180,31 @@ mod testes {
         assert_eq!(jogo.nome, "The Witcher: Enhanced Edition");
         assert_eq!(jogo.executavel.as_deref(), Some(exe.as_path()));
         assert!(jogo.disponivel);
+    }
+
+    #[test]
+    fn executavel_do_registro_fora_da_pasta_e_ignorado() {
+        let tmp = TempDir::new().unwrap();
+        let pasta = tmp.path().join("Jogo");
+        fs::create_dir_all(&pasta).unwrap();
+        let fora = tmp.path().join("outro.exe");
+        let subindo = pasta.join("..").join("outro.exe");
+        for exe in [
+            fora.to_str().unwrap(),
+            subindo.to_str().unwrap(),
+            "../outro.exe",
+        ] {
+            let c = chave(
+                "42",
+                &[
+                    ("gameName", "Jogo"),
+                    ("path", pasta.to_str().unwrap()),
+                    ("exe", exe),
+                    ("launchCommand", exe),
+                ],
+            );
+            assert_eq!(fonte(vec![c]).detectar().jogos[0].executavel, None, "{exe}");
+        }
     }
 
     #[test]
