@@ -330,3 +330,23 @@
 
 - **Agente:** documentação do launcher (Claude) · **Repositório:** Felixo-Game-Launcher
 - **Mudança:** seção "Estado atual (resumo vivo)" no topo, como no template de contexto, e limite de 500 linhas para mover o histórico antigo para `docs/ia-archive/`. Nada foi movido nem alterado nas entradas antigas.
+
+---
+
+## 29/12/2026 — Dependências auditadas, arquivos de comunidade, somas da Release e script de versão
+
+- **Agente:** dependências e CI do launcher (Claude) · **Repositório:** Felixo-Game-Launcher
+- **Mudança:** actions fixadas por SHA; job `auditoria` (pip-audit e cargo audit), Dependabot mensal e política de atualização; código de conduta, templates e `SECURITY.md`; `SHA256SUMS.txt` e notas geradas em cada Release; `scripts/versao/subir_versao.py`, com `--conferir` no CI e na Release.
+- **Validação:** testes em Python; `npm audit` sem vulnerabilidades; o script subiu a versão numa cópia com npm e cargo reais, mudando só as linhas de versão; cada SHA conferido contra a tag oficial.
+- **Não conferido:** os jobs `conferir` e `somas e notas` só rodam numa tag `v*`. O `SECURITY.md` aponta para o aviso privado de vulnerabilidades do GitHub, que precisa ser ligado nas configurações do repositório.
+
+---
+
+## 29/12/2026 — Menu de entrada por setas, com as quatro ações funcionando
+
+- **Agente:** menu do launcher (Claude) · **Repositório:** Felixo-Game-Launcher
+- **Motivo:** o menu numérico não cumpria o guia do `start_app.py`: Iniciar não iniciava, Instalar só listava e Configurar só trocava o idioma.
+- **Decisões:** `questionary` e `rich` instalados pelo próprio script em `.venv`; menu numérico só com a biblioteca padrão quando não há terminal interativo; porta diferente de 1420 passada ao `tauri dev` por `--config`; parar o aplicativo pede confirmação e, no Windows, não força o encerramento.
+- **Dependência:** `pytest` 9.0.3, que corrige PYSEC-2026-1845.
+- **Validação:** 64 testes; no Windows, status, saída redirecionada e primeira execução (com e sem `uv`) rodados de verdade.
+- **Não conferido:** `tauri dev`, abrir e parar o aplicativo e `npm ci` pelo menu (só com dublê); Linux e macOS ficam para o CI.

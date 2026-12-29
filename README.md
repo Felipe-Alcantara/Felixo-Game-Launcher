@@ -118,7 +118,7 @@ npm ci
 npm run tauri -- dev
 ```
 
-Com Python 3.11 ou mais novo, `python start_app.py` abre um menu que mostra quais ferramentas faltam. Esse menu ainda não abre o aplicativo.
+Com Python 3.11 ou mais novo, `python start_app.py` abre um menu por setas: **Iniciar** (o aplicativo instalado ou o modo de desenvolvimento), **Instalar/Setup** (confere as ferramentas e instala as dependências), **Configurar** e **Status**. Na primeira execução ele cria um `.venv` com o que precisa. Detalhes em [Desenvolvimento](docs/DESENVOLVIMENTO.md#menu-de-entrada).
 
 ## 🚧 Limites conhecidos
 

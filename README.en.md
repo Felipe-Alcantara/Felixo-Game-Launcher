@@ -120,7 +120,7 @@ npm ci
 npm run tauri -- dev
 ```
 
-With Python 3.11 or newer, `python start_app.py` opens a menu that shows which tools are missing. That menu does not start the app yet.
+With Python 3.11 or newer, `python start_app.py` opens an arrow-key menu: **Start** (the installed app or development mode), **Install/Setup** (checks the tools and installs the dependencies), **Configure** and **Status**. On the first run it creates a `.venv` with what it needs. Details in [Development](docs/DESENVOLVIMENTO.md#menu-de-entrada) (in Portuguese).
 
 ## 🚧 Known limitations
 
