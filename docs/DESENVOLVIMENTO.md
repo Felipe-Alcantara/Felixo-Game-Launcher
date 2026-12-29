@@ -100,3 +100,27 @@ O `msiexec /a` só extrai os arquivos. Para inspecionar a janela, inicie o execu
 - **Testes do shell Tauri.** O executável de teste de um crate Tauri não abre no Windows (`0xC0000139`, falta o manifesto do Common Controls v6). Foi medido com o toolchain GNU; é um problema conhecido do Tauri também com o MSVC, mas não foi reproduzido aqui. Por isso o shell não tem testes de unidade e o contrato com a interface vive em `crates/ipc`.
 - **Disco ausente é lento.** Uma unidade ausente leva vários segundos para falhar em cada acesso; veja [FONTES-DE-JOGOS.md](FONTES-DE-JOGOS.md).
 - **Mover e apagar arquivos.** Os testes dessas ações usam só pastas temporárias, nunca jogos reais. Veja as travas em [ARQUITETURA.md](ARQUITETURA.md).
+
+## Dependências: auditoria e atualização
+
+O CI falha com vulnerabilidade conhecida nas três linguagens: `npm audit --audit-level=high` (job `interface`), `pip-audit` sobre o `uv.lock` e `cargo audit` sobre o `Cargo.lock` (job `auditoria`). No Python e no Rust qualquer severidade reprova; no Rust, avisos informativos (crate sem manutenção) só aparecem no log. Para repetir aqui:
+
+```bash
+npm audit --audit-level=high
+uv export --locked --all-groups --no-emit-project --format requirements-txt -o requisitos.txt
+uvx pip-audit@2.10.1 -r requisitos.txt --require-hashes --disable-pip   # apague o requisitos.txt depois
+cargo install cargo-audit --version 0.23.0 --locked && cargo audit
+```
+
+**Como ler um achado.** Siga a árvore (`cargo tree -i <crate>`, `npm ls <pacote>`) e anote se o código do aplicativo chega ao trecho vulnerável (explorável) ou não (teórico), e se é só dependência de desenvolvimento.
+
+**Como atualizar.** O Dependabot abre os PRs uma vez por mês:
+
+- **Patches:** em lote, com o gate verde.
+- **Minors:** por grupo coeso, lendo o changelog. Em versões `0.x`, trate a minor como major.
+- **Majors:** uma de cada vez.
+- **Tauri:** os crates e os pacotes `@tauri-apps/*` sobem juntos, na mesma versão minor, mesmo que cheguem em PRs separados.
+
+Cada lote só entra depois do gate completo **e** de abrir o aplicativo em cada sistema entregue (o SQLite embutido do `rusqlite` é compilado por sistema), conferindo o tamanho do pacote e o tempo de abertura. Antes de uma Release, o CI do commit que vai receber a tag precisa estar verde.
+
+**Adiamento.** Registre no `IA.md`: o que ficou para trás, o motivo, o risco aceito e quando rever. Ignorar um aviso no `cargo audit` ou no `pip-audit` exige o mesmo registro, com o identificador.
