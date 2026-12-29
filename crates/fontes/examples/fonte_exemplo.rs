@@ -48,7 +48,10 @@ impl Fonte for Exemplo {
             }
         };
         for arquivo in entradas.flatten().map(|entrada| entrada.path()) {
-            if arquivo.extension().is_none_or(|extensao| extensao != "json") {
+            if arquivo
+                .extension()
+                .is_none_or(|extensao| extensao != "json")
+            {
                 continue;
             }
             match ler_jogo(&arquivo) {
@@ -88,7 +91,11 @@ fn ler_jogo(arquivo: &Path) -> Result<JogoDetectado, String> {
     let manifesto: Manifesto = serde_json::from_str(&texto).map_err(|erro| erro.to_string())?;
 
     let pasta = manifesto.pasta;
-    if !pasta.is_absolute() || pasta.components().any(|parte| parte == Component::ParentDir) {
+    if !pasta.is_absolute()
+        || pasta
+            .components()
+            .any(|parte| parte == Component::ParentDir)
+    {
         return Err("a pasta precisa ser um caminho absoluto, sem `..`".to_owned());
     }
     // O executável só pode ser um caminho para dentro da pasta do jogo.
