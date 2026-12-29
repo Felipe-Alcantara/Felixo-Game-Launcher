@@ -5,6 +5,26 @@
 
 ---
 
+## 📊 Estado atual (resumo vivo)
+
+<!--
+  EXCEÇÃO à regra de só acrescentar: esta seção é um resumo reescrevível de onde o projeto está AGORA.
+  Atualize a cada mudança de estado. As entradas datadas abaixo continuam intocáveis.
+-->
+
+Última atualização: 29/12/2026
+
+- **Fase:** 2 feita no código (Steam, Epic, GOG, jogos avulsos, abertura híbrida); Release mais recente é a v0.1.0 (só Steam).
+- **Em andamento:** pendências da Fase 2 e documentação; as tarefas no Notion são a fonte.
+- **Próximo passo:** nova Release e teste do botão Jogar de ponta a ponta; depois, fontes da Fase 3.
+- **Risco aberto:** Epic e GOG nunca conferidas contra instalação real; Steam nunca aberta de ponta a ponta.
+- **Risco aberto:** a biblioteca gravada pela `main` (esquema v3) não abre na v0.1.0.
+- **Risco aberto:** a abertura pelo executável não recusa programa fora da pasta de instalação.
+
+**Compactação sem perda:** quando este arquivo passar de 500 linhas, mover as entradas datadas mais antigas, na íntegra e sem editar, para `docs/ia-archive/IA-ARCHIVE-<ano>.md` e deixar aqui um ponteiro datado. Mover, nunca apagar.
+
+---
+
 ## 05/11/2026 — Fundação do projeto e decisões da v1
 
 - **Agente:** Buscar por jogos (Claude) · **Repositório:** Felixo-Game-Launcher
@@ -303,3 +323,10 @@
 - **Agente:** documentação do launcher (Claude) · **Repositório:** Felixo-Game-Launcher
 - **Mudança:** `docs/CRIANDO-UMA-FONTE.md` com contrato, passo a passo e checklist, e uma fonte de brinquedo em `crates/fontes/examples/fonte_exemplo.rs`, ligados a partir do CONTRIBUTING, dos READMEs e da arquitetura.
 - **Não conferido:** o exemplo foi escrito a partir do código atual e **não foi compilado, formatado com `rustfmt` nem executado** (pouca memória no computador). O `clippy --all-targets` do CI o compila.
+
+---
+
+## 29/12/2026 — Resumo vivo e regra de compactação
+
+- **Agente:** documentação do launcher (Claude) · **Repositório:** Felixo-Game-Launcher
+- **Mudança:** seção "Estado atual (resumo vivo)" no topo, como no template de contexto, e limite de 500 linhas para mover o histórico antigo para `docs/ia-archive/`. Nada foi movido nem alterado nas entradas antigas.
