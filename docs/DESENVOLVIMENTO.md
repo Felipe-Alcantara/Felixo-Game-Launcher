@@ -12,7 +12,7 @@
 | Python e [uv](https://docs.astral.sh/uv/) | 3.11 ou mais novo | menu `start_app.py` e verificações de qualidade |
 | Git | recente | — |
 
-O menu `python start_app.py` confere o que está faltando.
+O menu `python start_app.py` confere o que está faltando (veja [Menu de entrada](#menu-de-entrada)).
 
 **Por sistema:**
 
@@ -45,6 +45,24 @@ cd C:\tmp\fgl-src; cargo build -p felixo-game-launcher
 ```
 
 Nada disso afeta o toolchain MSVC nem o CI do GitHub.
+
+## Menu de entrada
+
+```bash
+python start_app.py
+```
+
+| Opção | O que faz |
+| --- | --- |
+| Iniciar | abre o aplicativo instalado, se houver, ou sobe o modo de desenvolvimento (`npm run tauri -- dev`; Ctrl+C volta ao menu) |
+| Instalar/Setup | confere Git, Node.js, npm, Rust, Cargo e o WebView2, roda `npm ci` e prepara o `.venv` |
+| Configurar | idioma, pasta de dados (`FELIXO_GAME_LAUNCHER_DADOS`) e porta do servidor de desenvolvimento |
+| Status | ferramentas, dependências, aplicativo aberto, porta e biblioteca; permite parar o aplicativo, com confirmação |
+
+- **Primeira execução:** num terminal interativo sem `questionary` e `rich`, o script cria o `.venv` (com `uv sync` ou, sem o `uv`, com `venv` e `pip`) e reabre o menu. Se falhar, segue o menu numérico.
+- **Sem terminal interativo:** com a entrada vinda de um pipe, o menu é numérico e usa só a biblioteca padrão; o fim da entrada encerra. Com a saída redirecionada e o teclado ligado, ele avisa e sai, em vez de esperar uma tecla que ninguém sabe que deve apertar.
+- **Porta diferente de 1420:** o menu passa ao `tauri dev` um `--config` que troca a `devUrl` e a porta do Vite, sem editar arquivo do repositório. Vale só para o que é iniciado por ele.
+- **Aplicativo instalado:** é procurado nos destinos padrão dos instaladores (Windows e macOS) e no `PATH` (Linux). Um AppImage não é encontrado.
 
 ## Comandos do dia a dia
 
