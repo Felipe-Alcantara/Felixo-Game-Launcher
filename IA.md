@@ -416,3 +416,11 @@
 - **Decisão:** só Windows; no Linux e no macOS o WebView não oferece a depuração remota usada, e a conferência fica manual.
 - **Validação:** o script foi rodado neste computador contra um executável compilado aqui (`tauri build --debug`, toolchain GNU): passou com os jogos de mentira e falhou quando a lista não os trouxe.
 - **Não conferido:** o workflow em si, que só se prova depois de um push e de uma tag; o executável MSVC extraído do `.msi` com o script; a v0.1.0 não entende `FELIXO_STEAM_DIR`, então conferi-la com este script falha.
+
+---
+
+## 30/12/2026 — `@tauri-apps/api` na mesma minor do crate `tauri`
+
+- **Problema:** o crate `tauri` estava em 2.13.1 e o pacote `@tauri-apps/api` em 2.12.4 desde a atualização de dependências de 29/12. O `tauri build` recusa essa diferença, então a próxima Release falharia; o CI não via, porque só roda o `cargo`.
+- **Mudança:** `@tauri-apps/api` 2.13.0. O `tauri build` voltou a passar neste computador.
+- **Não conferido:** nada no CI confere esse alinhamento; vale uma verificação no `--conferir` das versões.
