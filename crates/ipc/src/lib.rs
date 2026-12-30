@@ -6,8 +6,11 @@
 
 use std::io::ErrorKind;
 
+pub mod registro;
+
 use felixo_biblioteca::{ErroBiblioteca, Resumo};
 use felixo_fontes::{fontes_do_sistema, Configuracao, Deteccao, ErroFonte};
+use registro::Nivel;
 use serde::Serialize;
 
 /// Erro enviado à interface como `{ "codigo": "...", "detalhe": "..." }`.
@@ -47,6 +50,13 @@ pub fn limitar(texto: &str, limite: usize) -> Result<&str, ErroApp> {
 
 impl From<ErroBiblioteca> for ErroApp {
     fn from(erro: ErroBiblioteca) -> Self {
+        // O que a tela mostra também fica registrado; o que ela não mostra é tratado abaixo.
+        if matches!(
+            erro,
+            ErroBiblioteca::Fonte(_) | ErroBiblioteca::PastaInvalida(_)
+        ) {
+            registro::registrar(Nivel::Erro, &format!("comando falhou: {erro}"));
+        }
         match erro {
             ErroBiblioteca::JogoNaoEncontrado => Self::JogoNaoEncontrado,
             ErroBiblioteca::JogoIndisponivel => Self::JogoIndisponivel,
@@ -54,8 +64,7 @@ impl From<ErroBiblioteca> for ErroApp {
             ErroBiblioteca::PastaInvalida(motivo) => Self::PastaInvalida(motivo),
             ErroBiblioteca::Fonte(erro) => Self::from(erro),
             outro => {
-                // shortcut: o detalhe só vai à saída de erro; gravar em arquivo quando houver logs.
-                eprintln!("erro da biblioteca: {outro}");
+                registro::registrar(Nivel::Erro, &format!("erro da biblioteca: {outro}"));
                 Self::Biblioteca
             }
         }
@@ -268,6 +277,7 @@ mod testes {
                 })
                 .collect(),
             avisos: avisos.iter().map(|a| (*a).to_owned()).collect(),
+            tempos: Vec::new(),
         }
     }
 

@@ -91,6 +91,7 @@ TEXTOS = {
         "st_aberto": "Aplicativo aberto",
         "st_porta": "Porta {porta}",
         "st_banco": "Biblioteca",
+        "st_logs": "Registros (logs)",
         "st_config": "Configuração",
         "st_idioma": "Idioma",
         "em_uso": "em uso",
@@ -157,6 +158,7 @@ TEXTOS = {
         "st_aberto": "Application running",
         "st_porta": "Port {porta}",
         "st_banco": "Library",
+        "st_logs": "Logs",
         "st_config": "Settings",
         "st_idioma": "Language",
         "em_uso": "in use",
@@ -328,6 +330,18 @@ def pasta_de_dados(config: dict) -> Path:
     else:
         base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
     return base / ID_APP
+
+
+def pasta_de_logs(config: dict) -> Path:
+    """A mesma de ``pasta_dos_registros`` em src-tauri/src/lib.rs (``app_log_dir`` do Tauri)."""
+    if config.get("pasta_dados") or os.environ.get(VARIAVEL_DADOS):
+        return pasta_de_dados(config) / "logs"
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / ID_APP / "logs"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Logs" / ID_APP
+    return pasta_de_dados(config) / "logs"
 
 
 def ambiente_do_app(config: dict) -> dict[str, str]:
@@ -544,6 +558,7 @@ def status(ctx: Contexto) -> None:
         (ctx.t("st_aberto"), ctx.t("sim" if pids else "nao")),
         (ctx.t("st_porta", porta=porta), ctx.t("em_uso" if porta_em_uso(porta) else "livre")),
         (ctx.t("st_banco"), f"{banco} ({ctx.t('existe' if banco.is_file() else 'nao_existe')})"),
+        (ctx.t("st_logs"), pasta_de_logs(ctx.config)),
         (ctx.t("st_config"), ctx.pasta),
         (ctx.t("st_idioma"), IDIOMAS[ctx.config["idioma"]]),
     )

@@ -55,6 +55,8 @@ const ptBR = {
   pasta_adicionada: "Pasta adicionada. Procurando jogos…",
   pasta_repetida: "Esta pasta já estava na lista.",
   pasta_removida: "Pasta removida. Jogos que saíram da biblioteca: {n}. Nada foi apagado do disco.",
+  logs_rotulo: "Registros do aplicativo:",
+  logs_abrir: "Abrir pasta de logs",
   ignorar: "Ignorar",
   ignorar_rotulo: "Ignorar a pasta de {nome}",
   ignorado:
@@ -121,6 +123,8 @@ const en: Record<Chave, string> = {
   pasta_adicionada: "Folder added. Looking for games…",
   pasta_repetida: "This folder was already in the list.",
   pasta_removida: "Folder removed. Games that left the library: {n}. Nothing was deleted from disk.",
+  logs_rotulo: "Application logs:",
+  logs_abrir: "Open log folder",
   ignorar: "Ignore",
   ignorar_rotulo: "Ignore the folder of {nome}",
   ignorado:

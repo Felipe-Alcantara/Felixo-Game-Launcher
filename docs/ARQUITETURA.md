@@ -41,6 +41,8 @@ Três pontos do contrato nasceram na Fase 2, com métodos que têm implementaç�
 
 `detectar_todas` roda todas as fontes ao mesmo tempo (cada uma lê discos diferentes) e faz essa consolidação; o shell só chama e grava. A configuração do usuário (`Configuracao`, por ora as pastas de jogos avulsos) é guardada pela biblioteca (SQLite, esquema v4) e entregue às fontes por `fontes_do_sistema`. Uma pasta achada por engano pode ser ignorada (`pastas_ignoradas`): quem a descarta é a biblioteca, em `sincronizar`, e só nos jogos avulsos; a ação se desfaz na tela.
 
+O registro em arquivo (`felixo_ipc::registro`) mora fora do shell para poder ser testado; o shell só o liga e o chama.
+
 ## Travas das ações no disco
 
 Mover e apagar são a parte de maior risco do projeto.

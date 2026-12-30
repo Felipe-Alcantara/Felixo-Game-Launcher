@@ -90,6 +90,15 @@ export function deixarDeIgnorar(pasta: string): Promise<boolean> {
   return chamar<boolean>("deixar_de_ignorar", { pasta });
 }
 
+/** `null` se o registro não está ligado. */
+export function pastaDeLogs(): Promise<string | null> {
+  return chamar<string | null>("pasta_de_logs");
+}
+
+export function abrirPastaDeLogs(): Promise<void> {
+  return chamar<void>("abrir_pasta_de_logs");
+}
+
 /** Abre o seletor de pasta do sistema. `null` se foi cancelado ou se não há seletor (navegador). */
 export async function escolherPasta(): Promise<string | null> {
   if (!dentroDoTauri()) return null;

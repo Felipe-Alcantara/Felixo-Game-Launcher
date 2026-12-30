@@ -763,6 +763,7 @@ dependencies = [
  "felixo-biblioteca",
  "felixo-fontes",
  "felixo-ipc",
+ "open",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
@@ -776,6 +777,7 @@ dependencies = [
  "felixo-fontes",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

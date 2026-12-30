@@ -388,3 +388,13 @@
 - **Dependências novas (só de desenvolvimento):** `happy-dom` e `axe-core`.
 - **Validação:** tirar o `label` da busca reprovou o `axe`; mudar a largura da regra `@media` reprovou o teste de 375 px.
 - **Limites:** a regra de contraste do `axe` fica desligada (o DOM de teste não desenha) e nada prova que o conteúdo cabe em 375 px; isso continua sendo conferência visual.
+
+---
+
+## 30/12/2026 — Registros em arquivo, com rotação
+
+- **Mudança:** `felixo_ipc::registro` grava atualizações, tempo por fonte e por biblioteca, avisos e erros; caminho no rodapé da janela (com botão para abrir a pasta) e no **Status** do menu.
+- **Decisão:** sem `tracing` nem plugin. A tarefa sugeria `tracing`, mas o `tracing-appender` não gira por tamanho; um módulo curto, com a biblioteca padrão, faz o que foi pedido e é testável fora do shell. Rever se aparecer necessidade de níveis por módulo ou de eventos de dependências.
+- **Privacidade:** a pasta do usuário vira `~` (também com acento e em outra caixa); nomes de jogos e conteúdo de manifesto não são gravados.
+- **Validação:** testes de rotação, nível, ocultação e de um disco ausente numa Steam de mentira, com o tempo e sem o conteúdo do manifesto.
+- **Não conferido:** o arquivo e o botão no aplicativo real, e a pasta de logs no Linux e no macOS.

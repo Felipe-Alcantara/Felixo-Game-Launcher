@@ -28,6 +28,7 @@ test = false
 felixo-biblioteca = { version = "0.0.0", path = "../crates/biblioteca" }
 felixo-fontes = { version = "0.0.0", path = "../crates/fontes" }
 felixo-ipc = { version = "0.0.0", path = "../crates/ipc" }
+open = "5.4.5"
 tauri = "2.11.6"
 tauri-plugin-dialog = "2.8.4"
 

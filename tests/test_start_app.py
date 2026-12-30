@@ -480,3 +480,13 @@ def test_todo_texto_do_menu_formata_sem_erro(idioma, tmp_path):
     ctx = start_app.Contexto(entradas(), lambda _: None, tmp_path, {"idioma": idioma})
     for chave in ("subtitulo", "op_1", "op_2", "op_3", "op_4", "op_0", "escolha", "tudo_ok"):
         assert ctx.t(chave)
+
+
+def test_pasta_de_logs_acompanha_a_pasta_de_dados(monkeypatch, tmp_path):
+    monkeypatch.delenv(start_app.VARIAVEL_DADOS, raising=False)
+    monkeypatch.setattr(start_app.sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert start_app.pasta_de_logs({}) == tmp_path / start_app.ID_APP / "logs"
+
+    outra = tmp_path / "Dados do João"
+    assert start_app.pasta_de_logs({"pasta_dados": str(outra)}) == outra / "logs"

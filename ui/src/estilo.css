@@ -87,6 +87,27 @@ main {
   padding: 24px;
 }
 
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 24px 24px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.rodape[hidden] {
+  display: none;
+}
+
+.rodape .caminho {
+  overflow-wrap: anywhere;
+}
+
 .filtros {
   display: flex;
   flex-wrap: wrap;

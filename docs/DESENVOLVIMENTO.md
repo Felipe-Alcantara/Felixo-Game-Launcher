@@ -100,6 +100,15 @@ cargo run -p felixo-game-launcher   # em outro
 
 Uma biblioteca de esquema mais novo é recusada por versões antigas do aplicativo (`VersaoFutura`), então um teste que grave na biblioteca de verdade a deixa fechada para a versão publicada.
 
+## Registros (logs)
+
+O aplicativo grava `launcher.log` na pasta de logs do sistema (no Windows, `%LOCALAPPDATA%\io.github.felipe-alcantara.game-launcher\logs`); com `FELIXO_GAME_LAUNCHER_DADOS` definida, em `logs` dentro dela. O caminho aparece no rodapé da janela, que tem o botão **Abrir pasta de logs**, e em **Status** no menu.
+
+- Entram: início e fim de cada atualização, o tempo por fonte e por biblioteca, os avisos da detecção e os erros dos comandos.
+- Não entram: nomes de jogos e conteúdo de manifestos. A pasta do usuário é gravada como `~`; os demais caminhos ficam, porque são o que permite diagnosticar.
+- Ao passar de 512 KB o arquivo gira; ficam três (`launcher.log`, `launcher.1.log`, `launcher.2.log`).
+- `FELIXO_GAME_LAUNCHER_LOG` escolhe o nível: `erro`, `aviso` ou `info` (padrão).
+
 ## Conferir um instalador sem instalar
 
 Para ver se o binário publicado numa Release funciona, sem mexer no sistema, num diretório novo e vazio:

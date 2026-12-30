@@ -5,6 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
 use std::thread;
+use std::time::Instant;
 
 use crate::pasta_de_jogo::chave_da_pasta;
 use crate::vdf::{self, Valor};
@@ -63,7 +64,14 @@ impl Fonte for Steam {
         let leituras: Vec<Deteccao> = thread::scope(|escopo| {
             let tarefas: Vec<_> = bibliotecas
                 .iter()
-                .map(|biblioteca| escopo.spawn(move || ler_biblioteca(biblioteca)))
+                .map(|biblioteca| {
+                    escopo.spawn(move || {
+                        let inicio = Instant::now();
+                        let mut leitura = ler_biblioteca(biblioteca);
+                        leitura.tempos = vec![(biblioteca.clone(), inicio.elapsed())];
+                        leitura
+                    })
+                })
                 .collect();
             tarefas
                 .into_iter()
@@ -78,6 +86,7 @@ impl Fonte for Steam {
         let mut vistos = HashSet::new();
         for leitura in leituras {
             resultado.avisos.extend(leitura.avisos);
+            resultado.tempos.extend(leitura.tempos);
             for jogo in leitura.jogos {
                 if vistos.insert(jogo.id_externo.clone()) {
                     resultado.jogos.push(jogo);

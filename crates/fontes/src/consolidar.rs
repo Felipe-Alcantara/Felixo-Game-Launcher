@@ -6,6 +6,7 @@
 
 use std::path::PathBuf;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::pasta_de_jogo::esta_dentro;
 use crate::{Deteccao, Fonte};
@@ -16,6 +17,8 @@ pub struct ResultadoDaFonte {
     pub id: &'static str,
     pub nome: &'static str,
     pub deteccao: Deteccao,
+    /// Quanto a fonte levou para detectar.
+    pub duracao: Duration,
 }
 
 /// Detecta em todas as fontes ao mesmo tempo (cada uma lê discos diferentes) e remove os jogos
@@ -27,12 +30,15 @@ pub fn detectar_todas(fontes: &[Box<dyn Fonte>]) -> Vec<ResultadoDaFonte> {
             .iter()
             .map(|fonte| {
                 escopo.spawn(move || {
+                    let inicio = Instant::now();
+                    let deteccao = fonte.detectar();
                     (
                         fonte.generica(),
                         ResultadoDaFonte {
                             id: fonte.id(),
                             nome: fonte.nome(),
-                            deteccao: fonte.detectar(),
+                            deteccao,
+                            duracao: inicio.elapsed(),
                         },
                     )
                 })
@@ -54,6 +60,7 @@ pub fn detectar_todas(fontes: &[Box<dyn Fonte>]) -> Vec<ResultadoDaFonte> {
                             id: fonte.id(),
                             nome: fonte.nome(),
                             deteccao,
+                            duracao: Duration::ZERO,
                         },
                     )
                 })
@@ -122,6 +129,7 @@ mod testes {
                     })
                     .collect(),
                 avisos: Vec::new(),
+                tempos: Vec::new(),
             }
         }
         fn abrir(&self, _id: &str) -> Result<(), ErroFonte> {

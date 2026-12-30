@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::pasta_de_jogo::{chave_da_pasta, nome_para_exibir, reconhecer_jogo, tamanho_da_pasta};
 use crate::{Deteccao, ErroFonte, Fonte, JogoDetectado};
@@ -52,7 +53,14 @@ impl Fonte for Avulsos {
             let tarefas: Vec<_> = self
                 .pastas
                 .iter()
-                .map(|pasta| escopo.spawn(move || ler_pasta(pasta)))
+                .map(|pasta| {
+                    escopo.spawn(move || {
+                        let inicio = Instant::now();
+                        let mut leitura = ler_pasta(pasta);
+                        leitura.tempo = Some((pasta.clone(), inicio.elapsed()));
+                        leitura
+                    })
+                })
                 .collect();
             tarefas
                 .into_iter()
@@ -65,6 +73,7 @@ impl Fonte for Avulsos {
         let mut vistos = std::collections::HashSet::new();
         for leitura in leituras {
             resultado.avisos.extend(leitura.avisos);
+            resultado.tempos.extend(leitura.tempo);
             for (pasta, executavel) in leitura.jogos {
                 // Pastas indicadas que se sobrepõem (`Jogos` e `Jogos/Piratas`) acham o mesmo jogo.
                 if vistos.insert(chave_da_pasta(&pasta)) {
@@ -107,6 +116,7 @@ struct Leitura {
     /// `(pasta do jogo, executável principal)`.
     jogos: Vec<(PathBuf, PathBuf)>,
     avisos: Vec<String>,
+    tempo: Option<(PathBuf, Duration)>,
 }
 
 fn ler_pasta(pasta: &Path) -> Leitura {

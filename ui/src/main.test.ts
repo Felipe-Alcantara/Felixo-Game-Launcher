@@ -75,6 +75,12 @@ describe("tela", () => {
     expect(linhaDe("Aventura Estelar").querySelector("button")?.disabled).toBe(false);
   });
 
+  it("mostra onde ficam os logs, com o botão para abrir a pasta", () => {
+    expect(el("#rodape").hidden).toBe(false);
+    expect(el("#logs-caminho").textContent).toContain("logs");
+    expect(el("#logs-abrir").textContent).toBe("Abrir pasta de logs");
+  });
+
   it("trata o nome do jogo como texto, nunca como HTML", () => {
     expect(nomes()).toContain('<b>Negrito?</b> & "aspas" <img src=x onerror=alert(1)>');
     expect(document.querySelector("#corpo img, #corpo b")).toBeNull();

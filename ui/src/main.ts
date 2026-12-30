@@ -1,5 +1,6 @@
 import {
   abrirJogo,
+  abrirPastaDeLogs,
   adicionarPastaAvulsa,
   atualizarBiblioteca,
   deixarDeIgnorar,
@@ -10,6 +11,7 @@ import {
   listarPastasAvulsas,
   listarPastasIgnoradas,
   mensagemDeErro,
+  pastaDeLogs,
   removerPastaAvulsa,
   type Jogo,
   type Ordem,
@@ -249,6 +251,16 @@ function renderizarAvisos(): void {
   );
 }
 
+async function carregarPastaDeLogs(): Promise<void> {
+  try {
+    const pasta = await pastaDeLogs();
+    elemento("rodape").hidden = pasta === null;
+    elemento("logs-caminho").textContent = pasta ?? "";
+  } catch {
+    // Sem o caminho, o rodapé só não aparece.
+  }
+}
+
 async function carregarFontes(): Promise<void> {
   try {
     nomesDasFontes = new Map((await listarFontes()).map((fonte) => [fonte.id, fonte.nome]));
@@ -302,6 +314,9 @@ async function abrir(jogo: Jogo): Promise<void> {
 
 function ligarEventos(): void {
   elemento("atualizar").addEventListener("click", () => void atualizar());
+  elemento("logs-abrir").addEventListener("click", () => {
+    void abrirPastaDeLogs().catch((erro: unknown) => mostrarStatus(mensagemDeErro(erro, idioma)));
+  });
   elemento("pasta-form").addEventListener("submit", (evento) => {
     evento.preventDefault();
     void adicionarPasta(elemento<HTMLInputElement>("pasta-caminho").value);
@@ -338,7 +353,7 @@ function ligarEventos(): void {
 async function iniciar(): Promise<void> {
   aplicarTextos();
   ligarEventos();
-  await Promise.all([carregarFontes(), carregarPastas()]);
+  await Promise.all([carregarFontes(), carregarPastas(), carregarPastaDeLogs()]);
   await carregar(); // mostra a biblioteca guardada na hora
   await atualizar(); // e atualiza ao abrir, como decidido (decisão 7)
 }

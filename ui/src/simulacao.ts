@@ -99,6 +99,10 @@ export async function simular<T>(comando: string, args: Record<string, unknown> 
     case "deixar_de_ignorar":
       pastasIgnoradas = pastasIgnoradas.filter((p) => p !== args["pasta"]);
       return true as T;
+    case "pasta_de_logs":
+      return "X:\\Dados\\logs" as T;
+    case "abrir_pasta_de_logs":
+      return undefined as T;
     default:
       throw { codigo: "comando_desconhecido", detalhe: comando };
   }

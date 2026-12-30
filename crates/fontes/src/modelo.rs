@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
@@ -26,4 +27,6 @@ pub struct Deteccao {
     pub jogos: Vec<JogoDetectado>,
     /// Problemas que não impedem a detecção (biblioteca ausente, manifesto corrompido).
     pub avisos: Vec<String>,
+    /// Quanto levou ler cada biblioteca ou pasta: é o que aponta o disco lento no registro.
+    pub tempos: Vec<(PathBuf, Duration)>,
 }
