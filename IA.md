@@ -12,14 +12,15 @@
   Atualize a cada mudança de estado. As entradas datadas abaixo continuam intocáveis.
 -->
 
-Última atualização: 29/12/2026
+Última atualização: 30/12/2026
 
-- **Fase:** 2 feita no código (Steam, Epic, GOG, jogos avulsos, abertura híbrida); Release mais recente é a v0.1.0 (só Steam).
+- **Fase:** 2 feita no código (Steam, Epic, GOG, jogos avulsos, abertura híbrida), agora com logs, avisos traduzidos, pasta ignorável e testes da tela; a Release mais recente é a v0.1.0 (só Steam).
 - **Em andamento:** pendências da Fase 2 e documentação; as tarefas no Notion são a fonte.
-- **Próximo passo:** nova Release e teste do botão Jogar de ponta a ponta; depois, fontes da Fase 3.
+- **Próximo passo:** nova Release (a conferência automática do binário roda ao fim dela) e teste do botão Jogar de ponta a ponta; depois, fontes da Fase 3.
+- **Decisão de produto pendente:** como o executável dos jogos sem launcher é escolhido (hoje, automático).
 - **Risco aberto:** Epic e GOG nunca conferidas contra instalação real; Steam nunca aberta de ponta a ponta.
-- **Risco aberto:** a biblioteca gravada pela `main` (esquema v3) não abre na v0.1.0.
-- **Risco aberto:** a janela perdeu o `core:default` do Tauri; falta conferir a tela e o seletor de pasta com o aplicativo aberto, antes da próxima Release.
+- **Risco aberto:** a biblioteca gravada pela `main` (esquema v4) não abre na v0.1.0.
+- **Risco aberto:** o workflow de conferência do binário só se prova depois de uma tag; o botão **Ignorar**, o rodapé dos logs e o seletor de pasta não foram clicados no aplicativo real.
 
 **Compactação sem perda:** quando este arquivo passar de 500 linhas, mover as entradas datadas mais antigas, na íntegra e sem editar, para `docs/ia-archive/IA-ARCHIVE-<ano>.md` e deixar aqui um ponteiro datado. Mover, nunca apagar.
 
