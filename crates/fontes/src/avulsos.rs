@@ -12,7 +12,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::pasta_de_jogo::{chave_da_pasta, nome_para_exibir, reconhecer_jogo, tamanho_da_pasta};
-use crate::{Deteccao, ErroFonte, Fonte, JogoDetectado};
+use crate::{Aviso, Deteccao, ErroFonte, Fonte, JogoDetectado};
 
 const ID_FONTE: &str = "avulsos";
 
@@ -115,7 +115,7 @@ impl Fonte for Avulsos {
 struct Leitura {
     /// `(pasta do jogo, executável principal)`.
     jogos: Vec<(PathBuf, PathBuf)>,
-    avisos: Vec<String>,
+    avisos: Vec<Aviso>,
     tempo: Option<(PathBuf, Duration)>,
 }
 
@@ -123,10 +123,9 @@ fn ler_pasta(pasta: &Path) -> Leitura {
     let mut leitura = Leitura::default();
     // Uma única sondagem do disco: se a pasta não abre, nada mais é consultado nela.
     if fs::read_dir(pasta).is_err() {
-        leitura.avisos.push(format!(
-            "Pasta de jogos indisponível: {} (disco desconectado?)",
-            pasta.display()
-        ));
+        leitura.avisos.push(Aviso::PastaIndisponivel {
+            caminho: pasta.display().to_string(),
+        });
         return leitura;
     }
     // Quem indica a pasta de um jogo em vez da pasta que guarda jogos também é atendido.
@@ -318,7 +317,7 @@ mod testes {
 
         assert_eq!(nomes(&resultado), ["Herói Pixel"]);
         assert_eq!(resultado.avisos.len(), 1);
-        assert!(resultado.avisos[0].contains("Disco Solto"));
+        assert!(matches!(&resultado.avisos[0], Aviso::PastaIndisponivel { caminho } if caminho.contains("Disco Solto")));
     }
 
     #[test]

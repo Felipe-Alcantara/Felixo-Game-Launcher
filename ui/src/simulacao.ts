@@ -61,7 +61,9 @@ export async function simular<T>(comando: string, args: Record<string, unknown> 
         novos: 0,
         atualizados: JOGOS.length - 1,
         indisponiveis: 1,
-        avisos: ["Biblioteca indisponível: X:\\Jogos\\Steam (disco desconectado?)"],
+        avisos: [
+          { fonte: "steam", codigo: "biblioteca_indisponivel", caminho: "X:\\Jogos\\Steam" },
+        ],
       };
       return resultado as T;
     }

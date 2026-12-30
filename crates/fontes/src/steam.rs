@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use crate::pasta_de_jogo::chave_da_pasta;
 use crate::vdf::{self, Valor};
-use crate::{Deteccao, ErroFonte, Fonte, JogoDetectado};
+use crate::{Aviso, Deteccao, ErroFonte, Fonte, JogoDetectado};
 
 const ID_FONTE: &str = "steam";
 
@@ -77,7 +77,7 @@ impl Fonte for Steam {
                 .into_iter()
                 .map(|tarefa| {
                     tarefa.join().unwrap_or_else(|_| Deteccao {
-                        avisos: vec!["falha inesperada ao ler uma biblioteca".to_owned()],
+                        avisos: vec![Aviso::FalhaInesperada],
                         ..Deteccao::default()
                     })
                 })
@@ -111,7 +111,7 @@ fn id_numerico(id: &str) -> bool {
 }
 
 /// A pasta da Steam e as demais bibliotecas listadas em `libraryfolders.vdf`, sem repetir.
-fn bibliotecas(raiz: &Path, avisos: &mut Vec<String>) -> Vec<PathBuf> {
+fn bibliotecas(raiz: &Path, avisos: &mut Vec<Aviso>) -> Vec<PathBuf> {
     let mut lista = vec![raiz.to_path_buf()];
     let mut chaves = HashSet::from([chave_da_pasta(raiz)]);
     let arquivo = raiz.join("steamapps").join("libraryfolders.vdf");
@@ -124,10 +124,15 @@ fn bibliotecas(raiz: &Path, avisos: &mut Vec<String>) -> Vec<PathBuf> {
                     }
                 }
             }
-            Err(erro) => avisos.push(format!("libraryfolders.vdf ilegível: {erro}")),
+            Err(_) => avisos.push(Aviso::ArquivoInvalido {
+                arquivo: "libraryfolders.vdf".to_owned(),
+            }),
         },
         Err(erro) if erro.kind() == ErrorKind::NotFound => {}
-        Err(erro) => avisos.push(format!("não consegui ler libraryfolders.vdf: {erro}")),
+        Err(erro) => avisos.push(Aviso::LeituraFalhou {
+            arquivo: "libraryfolders.vdf".to_owned(),
+            motivo: erro.to_string(),
+        }),
     }
     lista
 }
@@ -153,10 +158,9 @@ fn ler_biblioteca(biblioteca: &Path) -> Deteccao {
     let mut resultado = Deteccao::default();
     let apps = biblioteca.join("steamapps");
     let Ok(entradas) = fs::read_dir(&apps) else {
-        resultado.avisos.push(format!(
-            "Biblioteca indisponível: {} (disco desconectado?)",
-            biblioteca.display()
-        ));
+        resultado.avisos.push(Aviso::BibliotecaIndisponivel {
+            caminho: biblioteca.display().to_string(),
+        });
         return resultado;
     };
     for entrada in entradas.flatten() {
@@ -175,28 +179,32 @@ fn ler_biblioteca(biblioteca: &Path) -> Deteccao {
 }
 
 /// `Ok(None)` quando o app existe mas não é um jogo instalado (em download, redistribuível).
-fn ler_manifesto(arquivo: &Path, apps: &Path) -> Result<Option<JogoDetectado>, String> {
+fn ler_manifesto(arquivo: &Path, apps: &Path) -> Result<Option<JogoDetectado>, Aviso> {
     let rotulo = arquivo
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let texto = fs::read_to_string(arquivo).map_err(|e| format!("{rotulo}: {e}"))?;
-    let documento = vdf::analisar(&texto).map_err(|e| format!("{rotulo}: {e}"))?;
-    let estado = documento
-        .filho("AppState")
-        .ok_or_else(|| format!("{rotulo}: sem o bloco AppState"))?;
+    let invalido = || Aviso::ArquivoInvalido {
+        arquivo: rotulo.clone(),
+    };
+    let texto = fs::read_to_string(arquivo).map_err(|erro| Aviso::LeituraFalhou {
+        arquivo: rotulo.clone(),
+        motivo: erro.to_string(),
+    })?;
+    let documento = vdf::analisar(&texto).map_err(|_| invalido())?;
+    let estado = documento.filho("AppState").ok_or_else(invalido)?;
     let campo = |chave: &str| estado.filho(chave).and_then(Valor::texto);
 
     let (Some(appid), Some(nome), Some(instalacao)) =
         (campo("appid"), campo("name"), campo("installdir"))
     else {
-        return Err(format!("{rotulo}: faltam appid, name ou installdir"));
+        return Err(Aviso::CamposAusentes { arquivo: rotulo });
     };
     if !id_numerico(appid) {
-        return Err(format!("{rotulo}: appid inválido"));
+        return Err(Aviso::IdInvalido { arquivo: rotulo });
     }
     if !pasta_simples(instalacao) {
-        return Err(format!("{rotulo}: installdir fora do padrão"));
+        return Err(Aviso::PastaSuspeita { arquivo: rotulo });
     }
 
     let flags = campo("StateFlags")
@@ -392,7 +400,10 @@ mod testes {
 
         assert_eq!(resultado.jogos.len(), 1);
         assert_eq!(resultado.avisos.len(), 1);
-        assert!(resultado.avisos[0].contains("Biblioteca indisponível"));
+        assert!(matches!(
+            &resultado.avisos[0],
+            Aviso::BibliotecaIndisponivel { caminho } if caminho.contains("disco-desconectado")
+        ));
     }
 
     #[test]
@@ -406,7 +417,12 @@ mod testes {
 
         assert_eq!(resultado.jogos.len(), 1);
         assert_eq!(resultado.avisos.len(), 1);
-        assert!(resultado.avisos[0].starts_with("appmanifest_99.acf"));
+        assert_eq!(
+            resultado.avisos[0],
+            Aviso::ArquivoInvalido {
+                arquivo: "appmanifest_99.acf".to_owned()
+            }
+        );
     }
 
     #[test]
@@ -437,7 +453,7 @@ mod testes {
         let resultado = Steam::com_raizes(vec![raiz]).detectar();
 
         assert!(resultado.jogos.is_empty());
-        assert!(resultado.avisos[0].contains("appid inválido"));
+        assert!(matches!(resultado.avisos[0], Aviso::IdInvalido { .. }));
     }
 
     #[test]
@@ -523,8 +539,8 @@ mod testes {
         let nomes: Vec<_> = resultado.jogos.iter().map(|j| j.nome.as_str()).collect();
         assert_eq!(nomes, ["Be", "Ce", "Raiz"]);
         assert_eq!(resultado.avisos.len(), 2);
-        assert!(resultado.avisos[0].contains("ausente1"));
-        assert!(resultado.avisos[1].contains("ausente2"));
+        assert!(matches!(&resultado.avisos[0], Aviso::BibliotecaIndisponivel { caminho } if caminho.contains("ausente1")));
+        assert!(matches!(&resultado.avisos[1], Aviso::BibliotecaIndisponivel { caminho } if caminho.contains("ausente2")));
     }
 
     #[test]

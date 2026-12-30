@@ -73,7 +73,7 @@ async fn atualizar_biblioteca(estado: State<'_, Estado>) -> Result<Atualizacao, 
             registro.deteccao(resultado.nome, &resultado.deteccao, duracao);
         }
         let resumo = biblioteca.sincronizar(resultado.id, &resultado.deteccao.jogos, instante)?;
-        total.somar(resultado.nome, &resultado.deteccao, &resumo);
+        total.somar(resultado.id, &resultado.deteccao, &resumo);
     }
     registrar(
         Nivel::Info,

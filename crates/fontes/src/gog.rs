@@ -14,7 +14,7 @@ use serde::Deserialize;
 
 use crate::pasta_de_jogo::{caminho_do_manifesto, dentro_da_pasta};
 use crate::registro::{leitor_do_registro, ChaveLida, Leitor, Raiz};
-use crate::{Deteccao, ErroFonte, Fonte, JogoDetectado};
+use crate::{Aviso, Deteccao, ErroFonte, Fonte, JogoDetectado};
 
 const ID_FONTE: &str = "gog";
 const CAMINHO_NO_REGISTRO: &str = r"SOFTWARE\WOW6432Node\GOG.com\Games";
@@ -81,17 +81,21 @@ struct Tarefa {
 }
 
 /// `Ok(None)` quando a chave existe mas não é um jogo (conteúdo extra).
-fn jogo_da_chave(chave: &ChaveLida) -> Result<Option<JogoDetectado>, String> {
+fn jogo_da_chave(chave: &ChaveLida) -> Result<Option<JogoDetectado>, Aviso> {
     // Conteúdo extra (DLC) declara de qual jogo depende.
     if chave.texto("dependsOn").is_some() {
         return Ok(None);
     }
     let id = chave.texto("gameID").unwrap_or(&chave.nome);
     if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(format!("{}: identificador de jogo inválido", chave.nome));
+        return Err(Aviso::IdInvalido {
+            arquivo: chave.nome.clone(),
+        });
     }
     let Some(pasta) = chave.texto("path").map(PathBuf::from) else {
-        return Err(format!("{}: sem a pasta de instalação", chave.nome));
+        return Err(Aviso::CamposAusentes {
+            arquivo: chave.nome.clone(),
+        });
     };
 
     // O `.info` na pasta do jogo completa o que o registro não diz (nome, programa principal).
@@ -108,7 +112,9 @@ fn jogo_da_chave(chave: &ChaveLida) -> Result<Option<JogoDetectado>, String> {
         .map(str::to_owned)
         .or_else(|| info.as_ref().and_then(|i| i.name.clone()));
     let Some(nome) = nome else {
-        return Err(format!("{}: sem o nome do jogo", chave.nome));
+        return Err(Aviso::CamposAusentes {
+            arquivo: chave.nome.clone(),
+        });
     };
     // O registro traz caminho absoluto; o que apontar para fora da instalação não vale.
     let executavel = ["exe", "launchCommand"]

@@ -398,3 +398,12 @@
 - **Privacidade:** a pasta do usuário vira `~` (também com acento e em outra caixa); nomes de jogos e conteúdo de manifesto não são gravados.
 - **Validação:** testes de rotação, nível, ocultação e de um disco ausente numa Steam de mentira, com o tempo e sem o conteúdo do manifesto.
 - **Não conferido:** o arquivo e o botão no aplicativo real, e a pasta de logs no Linux e no macOS.
+
+---
+
+## 30/12/2026 — Avisos da detecção como códigos
+
+- **Mudança:** `Deteccao::avisos` passou de texto a `Aviso` (código e dados); a ponte acrescenta o id da fonte e a tela traduz. Resolve o atalho registrado em 05/11/2026.
+- **Decisão:** o texto do erro de formato (JSON ou VDF) não segue adiante, porque pode citar trecho do manifesto; só o nome do arquivo. A falha de leitura leva a mensagem do sistema, no idioma do sistema.
+- **Validação:** testes das fontes pelos códigos e da tela trocando o idioma com o aviso de disco ausente.
+- **Não conferido:** o aviso no aplicativo real com uma unidade ausente de verdade.

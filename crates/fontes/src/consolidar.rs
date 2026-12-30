@@ -9,7 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::pasta_de_jogo::esta_dentro;
-use crate::{Deteccao, Fonte};
+use crate::{Aviso, Deteccao, Fonte};
 
 /// O resultado de uma fonte, com o que a biblioteca precisa saber para guardá-lo.
 #[derive(Debug)]
@@ -51,7 +51,7 @@ pub fn detectar_todas(fontes: &[Box<dyn Fonte>]) -> Vec<ResultadoDaFonte> {
                 tarefa.join().unwrap_or_else(|_| {
                     // Uma fonte que quebrou não derruba as outras: vira um aviso dela.
                     let deteccao = Deteccao {
-                        avisos: vec!["falha inesperada ao detectar".to_owned()],
+                        avisos: vec![Aviso::FalhaInesperada],
                         ..Deteccao::default()
                     };
                     (
@@ -229,7 +229,7 @@ mod testes {
 
         assert_eq!(
             resultados[0].deteccao.avisos,
-            ["falha inesperada ao detectar"]
+            [Aviso::FalhaInesperada]
         );
         assert_eq!(pastas_de(&resultados, "boa"), ["/x"]);
     }

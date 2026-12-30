@@ -11,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::Deserialize;
 
 use crate::pasta_de_jogo::dentro_da_pasta;
-use crate::{Deteccao, ErroFonte, Fonte, JogoDetectado};
+use crate::{Aviso, Deteccao, ErroFonte, Fonte, JogoDetectado};
 
 const ID_FONTE: &str = "epic";
 
@@ -102,9 +102,10 @@ fn ler_pasta(pasta: &Path, resultado: &mut Deteccao) {
         Ok(entradas) => entradas,
         Err(erro) if erro.kind() == ErrorKind::NotFound => return, // Epic não instalada
         Err(erro) => {
-            resultado
-                .avisos
-                .push(format!("não consegui ler {}: {erro}", pasta.display()));
+            resultado.avisos.push(Aviso::LeituraFalhou {
+                arquivo: pasta.display().to_string(),
+                motivo: erro.to_string(),
+            });
             return;
         }
     };
@@ -122,28 +123,35 @@ fn ler_pasta(pasta: &Path, resultado: &mut Deteccao) {
 }
 
 /// `Ok(None)` quando o item existe mas não é um jogo instalado (DLC, instalação incompleta).
-fn ler_manifesto(arquivo: &Path) -> Result<Option<JogoDetectado>, String> {
+fn ler_manifesto(arquivo: &Path) -> Result<Option<JogoDetectado>, Aviso> {
     let rotulo = arquivo
         .file_name()
         .map(|nome| nome.to_string_lossy().into_owned())
         .unwrap_or_default();
     // Os manifestos são UTF-8; ler em outra codificação corromperia os acentos dos nomes.
-    let texto = fs::read_to_string(arquivo).map_err(|e| format!("{rotulo}: {e}"))?;
-    let item: Item = serde_json::from_str(texto.trim_start_matches('\u{feff}'))
-        .map_err(|e| format!("{rotulo}: JSON inválido ({e})"))?;
+    let texto = fs::read_to_string(arquivo).map_err(|erro| Aviso::LeituraFalhou {
+        arquivo: rotulo.clone(),
+        motivo: erro.to_string(),
+    })?;
+    // O erro do JSON pode citar um trecho do manifesto: só o nome do arquivo segue adiante.
+    let item: Item = serde_json::from_str(texto.trim_start_matches('\u{feff}')).map_err(|_| {
+        Aviso::ArquivoInvalido {
+            arquivo: rotulo.clone(),
+        }
+    })?;
     jogo_do_item(item, &rotulo)
 }
 
-fn jogo_do_item(item: Item, rotulo: &str) -> Result<Option<JogoDetectado>, String> {
+fn jogo_do_item(item: Item, rotulo: &str) -> Result<Option<JogoDetectado>, Aviso> {
     if item.instalacao_incompleta == Some(true) {
         return Ok(None);
     }
     let (Some(app_name), Some(nome), Some(local)) =
         (item.app_name, item.display_name, item.install_location)
     else {
-        return Err(format!(
-            "{rotulo}: faltam AppName, DisplayName ou InstallLocation"
-        ));
+        return Err(Aviso::CamposAusentes {
+            arquivo: rotulo.to_owned(),
+        });
     };
     // Conteúdo extra (DLC) aponta para o jogo principal por outro AppName.
     if item
@@ -162,7 +170,9 @@ fn jogo_do_item(item: Item, rotulo: &str) -> Result<Option<JogoDetectado>, Strin
             .components()
             .any(|parte| parte == Component::ParentDir)
     {
-        return Err(format!("{rotulo}: InstallLocation inválido"));
+        return Err(Aviso::PastaSuspeita {
+            arquivo: rotulo.to_owned(),
+        });
     }
     let executavel = item
         .launch_executable
@@ -310,11 +320,12 @@ mod testes {
 
         assert_eq!(resultado.jogos.len(), 1);
         assert_eq!(resultado.avisos.len(), 2);
-        assert!(resultado.avisos.iter().any(|a| a.starts_with("ruim.item")));
-        assert!(resultado
-            .avisos
-            .iter()
-            .any(|a| a.starts_with("incompleto.item")));
+        assert!(resultado.avisos.contains(&Aviso::ArquivoInvalido {
+            arquivo: "ruim.item".to_owned()
+        }));
+        assert!(resultado.avisos.contains(&Aviso::CamposAusentes {
+            arquivo: "incompleto.item".to_owned()
+        }));
     }
 
     #[test]
@@ -432,7 +443,7 @@ mod testes {
         assert!(resultado
             .avisos
             .iter()
-            .all(|a| a.contains("InstallLocation")));
+            .all(|a| matches!(a, Aviso::PastaSuspeita { .. })));
     }
 
     #[test]

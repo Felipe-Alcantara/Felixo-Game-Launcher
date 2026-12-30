@@ -10,9 +10,11 @@ import {
   listarJogos,
   listarPastasAvulsas,
   listarPastasIgnoradas,
+  mensagemDeAviso,
   mensagemDeErro,
   pastaDeLogs,
   removerPastaAvulsa,
+  type Aviso,
   type Jogo,
   type Ordem,
 } from "./api";
@@ -36,7 +38,7 @@ let ordem: Ordem = "nome";
 let busca = "";
 let jogos: Jogo[] = [];
 let ocupado = false;
-let avisos: string[] = [];
+let avisos: Aviso[] = [];
 let pastas: string[] = [];
 let ignoradas: string[] = [];
 let pastaAConfirmar: string | null = null;
@@ -241,11 +243,11 @@ async function removerPasta(pasta: string): Promise<void> {
 function renderizarAvisos(): void {
   const secao = elemento("avisos");
   secao.hidden = avisos.length === 0;
-  // shortcut: os avisos da detecção chegam em português do núcleo; traduzir quando virarem códigos.
   elemento("avisos-lista").replaceChildren(
     ...avisos.map((aviso) => {
       const item = document.createElement("li");
-      item.append(aviso);
+      const origem = nomeDaFonte(idioma, aviso.fonte, nomesDasFontes);
+      item.append(`${origem}: ${mensagemDeAviso(aviso, idioma)}`);
       return item;
     }),
   );

@@ -36,7 +36,7 @@ fn main() {
             );
         }
         for aviso in &deteccao.avisos {
-            println!("aviso: {aviso}");
+            println!("aviso: {aviso:?}");
         }
         println!();
     }

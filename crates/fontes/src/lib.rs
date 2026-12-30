@@ -22,7 +22,7 @@ pub use abertura::{abrir_executavel, exigir_dentro_da_pasta};
 pub use configuracao::Configuracao;
 pub use consolidar::{detectar_todas, ResultadoDaFonte};
 pub use erro::ErroFonte;
-pub use modelo::{Deteccao, JogoDetectado};
+pub use modelo::{Aviso, Deteccao, JogoDetectado};
 
 /// Contrato de uma loja ou launcher. `Send + Sync` porque a detecção roda fora da thread da tela.
 pub trait Fonte: Send + Sync {

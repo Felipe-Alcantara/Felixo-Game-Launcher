@@ -93,6 +93,13 @@ describe("tela", () => {
     expect(linhaDe("Aventura Estelar").querySelector("button")?.textContent).toBe("Play");
   });
 
+  it("mostra o aviso do disco ausente no idioma da tela", () => {
+    const aviso = (): string => el("#avisos-lista li").textContent ?? "";
+    expect(aviso()).toBe("Steam: Biblioteca indisponível: X:\\Jogos\\Steam (disco desconectado?)");
+    mudar("#idioma", "en", "change");
+    expect(aviso()).toBe("Steam: Library unavailable: X:\\Jogos\\Steam (disconnected drive?)");
+  });
+
   it("filtra pela busca e explica a lista vazia", async () => {
     mudar("#busca", "orange", "input");
     await vi.waitFor(() => expect(nomes()).toEqual(["100% Orange Juice"]));

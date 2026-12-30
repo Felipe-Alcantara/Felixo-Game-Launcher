@@ -148,7 +148,7 @@ impl Registro {
             );
         }
         for aviso in &deteccao.avisos {
-            self.escrever(Nivel::Aviso, &format!("fonte {fonte}: {aviso}"));
+            self.escrever(Nivel::Aviso, &format!("fonte {fonte}: {aviso:?}"));
         }
     }
 }

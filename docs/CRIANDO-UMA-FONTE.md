@@ -11,7 +11,7 @@ Uma fonte implementa a trait `Fonte`, de [`crates/fontes/src/lib.rs`](../crates/
 | --- | --- |
 | `id` | Identificador estável, gravado na biblioteca. Não mude depois de publicado |
 | `nome` | Nome mostrado na tela |
-| `detectar` | Devolve `Deteccao { jogos, avisos }`. Nunca falha |
+| `detectar` | Devolve `Deteccao { jogos, avisos }`. Nunca falha. Cada aviso é um `Aviso` (código e dados), nunca uma frase |
 | `abrir` | Abre pelo launcher original. Sem launcher, devolve `ErroFonte::SemLauncher` |
 | `generica` | Opcional. `true` só para fonte que adivinha pelas pastas |
 | `pastas_observadas` | Opcional. Pastas que um observador deve vigiar |

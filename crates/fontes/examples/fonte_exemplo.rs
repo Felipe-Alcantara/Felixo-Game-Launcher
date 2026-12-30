@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use felixo_fontes::{Deteccao, ErroFonte, Fonte, JogoDetectado};
+use felixo_fontes::{Aviso, Deteccao, ErroFonte, Fonte, JogoDetectado};
 use serde::Deserialize;
 
 const ID_FONTE: &str = "exemplo";
@@ -41,9 +41,11 @@ impl Fonte for Exemplo {
             // Loja não instalada é lista vazia, não erro.
             Err(erro) if erro.kind() == std::io::ErrorKind::NotFound => return resultado,
             Err(erro) => {
-                resultado
-                    .avisos
-                    .push(format!("{}: {erro}", self.manifestos.display()));
+                // Aviso é um código com os dados: a frase é da interface.
+                resultado.avisos.push(Aviso::LeituraFalhou {
+                    arquivo: self.manifestos.display().to_string(),
+                    motivo: erro.to_string(),
+                });
                 return resultado;
             }
         };
@@ -57,9 +59,9 @@ impl Fonte for Exemplo {
             match ler_jogo(&arquivo) {
                 Ok(jogo) => resultado.jogos.push(jogo),
                 // Um arquivo ruim vira aviso e não derruba os outros jogos.
-                Err(motivo) => resultado
-                    .avisos
-                    .push(format!("{}: {motivo}", arquivo.display())),
+                Err(()) => resultado.avisos.push(Aviso::ArquivoInvalido {
+                    arquivo: arquivo.display().to_string(),
+                }),
             }
         }
         resultado.jogos.sort_by_key(|jogo| jogo.nome.to_lowercase());
@@ -81,14 +83,14 @@ impl Fonte for Exemplo {
 }
 
 /// Lê um manifesto e confere tudo o que vai virar identificador ou caminho.
-fn ler_jogo(arquivo: &Path) -> Result<JogoDetectado, String> {
+fn ler_jogo(arquivo: &Path) -> Result<JogoDetectado, ()> {
     let id = arquivo
         .file_stem()
         .and_then(|nome| nome.to_str())
         .filter(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
-        .ok_or("o identificador precisa ter só dígitos")?;
-    let texto = fs::read_to_string(arquivo).map_err(|erro| erro.to_string())?;
-    let manifesto: Manifesto = serde_json::from_str(&texto).map_err(|erro| erro.to_string())?;
+        .ok_or(())?; // o identificador precisa ter só dígitos
+    let texto = fs::read_to_string(arquivo).map_err(drop)?;
+    let manifesto: Manifesto = serde_json::from_str(&texto).map_err(drop)?;
 
     let pasta = manifesto.pasta;
     if !pasta.is_absolute()
@@ -96,7 +98,7 @@ fn ler_jogo(arquivo: &Path) -> Result<JogoDetectado, String> {
             .components()
             .any(|parte| parte == Component::ParentDir)
     {
-        return Err("a pasta precisa ser um caminho absoluto, sem `..`".to_owned());
+        return Err(()); // a pasta precisa ser um caminho absoluto, sem `..`
     }
     // O executável só pode ser um caminho para dentro da pasta do jogo.
     // shortcut: não resolve links simbólicos; compare caminhos reais se a loja usar links.
@@ -106,7 +108,7 @@ fn ler_jogo(arquivo: &Path) -> Result<JogoDetectado, String> {
                 .components()
                 .all(|parte| matches!(parte, Component::Normal(_)))
             {
-                return Err("o executável precisa ficar dentro da pasta do jogo".to_owned());
+                return Err(()); // o executável precisa ficar dentro da pasta do jogo
             }
             Some(pasta.join(relativo))
         }
@@ -141,6 +143,6 @@ fn main() {
         );
     }
     for aviso in &deteccao.avisos {
-        eprintln!("aviso: {aviso}");
+        eprintln!("aviso: {aviso:?}");
     }
 }

@@ -1,4 +1,4 @@
-import { traduzir, type Idioma } from "./i18n";
+import { ehChave, traduzir, type Idioma } from "./i18n";
 
 export type Ordem = "nome" | "tamanho_decrescente";
 
@@ -21,7 +21,16 @@ export interface Atualizacao {
   novos: number;
   atualizados: number;
   indisponiveis: number;
-  avisos: string[];
+  avisos: Aviso[];
+}
+
+/** Espelha `felixo_ipc::AvisoDaFonte`: o código do problema e os dados da ocorrência. */
+export interface Aviso {
+  fonte: string;
+  codigo: string;
+  caminho?: string;
+  arquivo?: string;
+  motivo?: string;
 }
 
 /** Uma fonte de jogos (loja ou launcher), como o núcleo a conhece. */
@@ -105,6 +114,15 @@ export async function escolherPasta(): Promise<string | null> {
   const { open } = await import("@tauri-apps/plugin-dialog");
   const escolhida = await open({ directory: true, multiple: false });
   return typeof escolhida === "string" ? escolhida : null;
+}
+
+/** A frase de um aviso da detecção no idioma da tela, sem o nome da fonte. */
+export function mensagemDeAviso(aviso: Aviso, idioma: Idioma): string {
+  const chave = `aviso_${aviso.codigo}`;
+  const { caminho = "", arquivo = "", motivo = "" } = aviso;
+  return ehChave(chave)
+    ? traduzir(idioma, chave, { caminho, arquivo, motivo })
+    : traduzir(idioma, "erro_generico", { detalhe: aviso.codigo });
 }
 
 function lerErro(erro: unknown): { codigo: string; detalhe: string } {

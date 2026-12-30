@@ -9,7 +9,7 @@ use std::io::ErrorKind;
 pub mod registro;
 
 use felixo_biblioteca::{ErroBiblioteca, Resumo};
-use felixo_fontes::{fontes_do_sistema, Configuracao, Deteccao, ErroFonte};
+use felixo_fontes::{fontes_do_sistema, Aviso, Configuracao, Deteccao, ErroFonte};
 use registro::Nivel;
 use serde::Serialize;
 
@@ -104,24 +104,31 @@ pub struct Atualizacao {
     pub novos: usize,
     pub atualizados: usize,
     pub indisponiveis: usize,
-    pub avisos: Vec<String>,
+    pub avisos: Vec<AvisoDaFonte>,
+}
+
+/// Um aviso com a fonte de onde veio: `{ "fonte": "steam", "codigo": "...", ... }`.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct AvisoDaFonte {
+    pub fonte: String,
+    #[serde(flatten)]
+    pub aviso: Aviso,
 }
 
 impl Atualizacao {
-    /// Soma o resultado de uma fonte. Os avisos ganham o nome da fonte na frente, para a
-    /// interface mostrar de onde veio cada um.
-    pub fn somar(&mut self, nome_da_fonte: &str, deteccao: &Deteccao, resumo: &Resumo) {
+    /// Soma o resultado de uma fonte. Cada aviso leva o id dela, para a interface mostrar de
+    /// onde veio.
+    pub fn somar(&mut self, fonte: &str, deteccao: &Deteccao, resumo: &Resumo) {
         // O que a biblioteca gravou: fora ficam as pastas que o usuário mandou ignorar.
         self.detectados += resumo.novos + resumo.atualizados;
         self.novos += resumo.novos;
         self.atualizados += resumo.atualizados;
         self.indisponiveis += resumo.indisponiveis;
-        self.avisos.extend(
-            deteccao
-                .avisos
-                .iter()
-                .map(|aviso| format!("{nome_da_fonte}: {aviso}")),
-        );
+        self.avisos
+            .extend(deteccao.avisos.iter().map(|aviso| AvisoDaFonte {
+                fonte: fonte.to_owned(),
+                aviso: aviso.clone(),
+            }));
     }
 }
 
@@ -276,13 +283,18 @@ mod testes {
                     disponivel: true,
                 })
                 .collect(),
-            avisos: avisos.iter().map(|a| (*a).to_owned()).collect(),
+            avisos: avisos
+                .iter()
+                .map(|arquivo| Aviso::ArquivoInvalido {
+                    arquivo: (*arquivo).to_owned(),
+                })
+                .collect(),
             tempos: Vec::new(),
         }
     }
 
     #[test]
-    fn somar_acumula_as_fontes_e_prefixa_os_avisos_com_o_nome_delas() {
+    fn somar_acumula_as_fontes_e_marca_de_onde_veio_cada_aviso() {
         let mut total = Atualizacao::default();
 
         let resumo = Resumo {
@@ -290,26 +302,24 @@ mod testes {
             atualizados: 1,
             indisponiveis: 1,
         };
-        total.somar("Steam", &deteccao(3, &["disco ausente"]), &resumo);
+        total.somar("steam", &deteccao(3, &["a.acf"]), &resumo);
         let resumo = Resumo {
             novos: 0,
             atualizados: 4,
             indisponiveis: 0,
         };
-        total.somar("Epic", &deteccao(4, &["manifesto ruim", "outro"]), &resumo);
+        total.somar("epic", &deteccao(4, &["b.item", "c.item"]), &resumo);
 
         assert_eq!(total.detectados, 7);
         assert_eq!(
             (total.novos, total.atualizados, total.indisponiveis),
             (2, 5, 1)
         );
+        let origens: Vec<_> = total.avisos.iter().map(|a| a.fonte.as_str()).collect();
+        assert_eq!(origens, ["steam", "epic", "epic"]);
         assert_eq!(
-            total.avisos,
-            [
-                "Steam: disco ausente",
-                "Epic: manifesto ruim",
-                "Epic: outro"
-            ]
+            serde_json::to_value(&total.avisos[0]).unwrap(),
+            json!({ "fonte": "steam", "codigo": "arquivo_invalido", "arquivo": "a.acf" })
         );
     }
 }
