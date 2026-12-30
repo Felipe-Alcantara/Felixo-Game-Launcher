@@ -50,7 +50,6 @@ Melhorias que o projeto poderia receber agora, sem esperar o fim da v1:
 
 - Conferir as fontes Epic e GOG contra uma instalação real e registrar o que foi visto.
 - Abrir os pacotes de Linux e de macOS e contar o que funciona.
-- Permitir ocultar o que os jogos avulsos acham por engano.
 - Escrever a fonte de uma loja ou launcher da Fase 3.
 
 Comece pelo [guia de contribuição](../CONTRIBUTING.md). Abra uma *issue* antes de uma mudança grande.

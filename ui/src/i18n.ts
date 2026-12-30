@@ -55,6 +55,13 @@ const ptBR = {
   pasta_adicionada: "Pasta adicionada. Procurando jogos…",
   pasta_repetida: "Esta pasta já estava na lista.",
   pasta_removida: "Pasta removida. Jogos que saíram da biblioteca: {n}. Nada foi apagado do disco.",
+  ignorar: "Ignorar",
+  ignorar_rotulo: "Ignorar a pasta de {nome}",
+  ignorado:
+    "{nome} saiu da biblioteca e não volta. Para desfazer, abra “Pastas de jogos avulsos”. Nada foi apagado do disco.",
+  ignoradas_titulo: "Pastas ignoradas",
+  ignorada_voltar: "Voltar a mostrar",
+  ignorada_voltar_rotulo: "Voltar a mostrar a pasta {pasta}",
 } as const;
 
 export type Chave = keyof typeof ptBR;
@@ -114,6 +121,13 @@ const en: Record<Chave, string> = {
   pasta_adicionada: "Folder added. Looking for games…",
   pasta_repetida: "This folder was already in the list.",
   pasta_removida: "Folder removed. Games that left the library: {n}. Nothing was deleted from disk.",
+  ignorar: "Ignore",
+  ignorar_rotulo: "Ignore the folder of {nome}",
+  ignorado:
+    "{nome} left the library and will not come back. To undo, open “Standalone game folders”. Nothing was deleted from disk.",
+  ignoradas_titulo: "Ignored folders",
+  ignorada_voltar: "Show again",
+  ignorada_voltar_rotulo: "Show the folder {pasta} again",
 };
 
 const textos: Record<Idioma, Record<Chave, string>> = { "pt-BR": ptBR, en };

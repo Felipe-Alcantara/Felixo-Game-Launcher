@@ -121,6 +121,29 @@ async fn remover_pasta_avulsa(estado: State<'_, Estado>, pasta: String) -> Resul
         .remover_pasta_avulsa(Path::new(limitar(pasta.trim(), LIMITE_DO_CAMINHO)?))?)
 }
 
+#[tauri::command]
+async fn ignorar_jogo(estado: State<'_, Estado>, id: i64) -> Result<(), ErroApp> {
+    Ok(estado.biblioteca().ignorar_jogo(id)?)
+}
+
+#[tauri::command]
+async fn listar_pastas_ignoradas(estado: State<'_, Estado>) -> Result<Vec<String>, ErroApp> {
+    Ok(estado
+        .biblioteca()
+        .pastas_ignoradas()?
+        .iter()
+        .map(|pasta| pasta.to_string_lossy().into_owned())
+        .collect())
+}
+
+#[tauri::command]
+async fn deixar_de_ignorar(estado: State<'_, Estado>, pasta: String) -> Result<bool, ErroApp> {
+    // Sem `trim`: o caminho vem da própria lista, como foi gravado.
+    Ok(estado
+        .biblioteca()
+        .deixar_de_ignorar(Path::new(limitar(&pasta, LIMITE_DO_CAMINHO)?))?)
+}
+
 pub fn run() {
     tauri::Builder::default()
         // Só o seletor de pasta, para escolher onde ficam os jogos avulsos.
@@ -140,7 +163,10 @@ pub fn run() {
             listar_fontes_do_aplicativo,
             listar_pastas_avulsas,
             adicionar_pasta_avulsa,
-            remover_pasta_avulsa
+            remover_pasta_avulsa,
+            ignorar_jogo,
+            listar_pastas_ignoradas,
+            deixar_de_ignorar
         ])
         .run(tauri::generate_context!())
         .expect("não foi possível iniciar o aplicativo");

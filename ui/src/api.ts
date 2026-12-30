@@ -77,6 +77,19 @@ export function removerPastaAvulsa(pasta: string): Promise<number> {
   return chamar<number>("remover_pasta_avulsa", { pasta });
 }
 
+/** Tira um jogo avulso achado por engano; a pasta dele não volta até `deixarDeIgnorar`. */
+export function ignorarJogo(id: number): Promise<void> {
+  return chamar<void>("ignorar_jogo", { id });
+}
+
+export function listarPastasIgnoradas(): Promise<string[]> {
+  return chamar<string[]>("listar_pastas_ignoradas");
+}
+
+export function deixarDeIgnorar(pasta: string): Promise<boolean> {
+  return chamar<boolean>("deixar_de_ignorar", { pasta });
+}
+
 /** Abre o seletor de pasta do sistema. `null` se foi cancelado ou se não há seletor (navegador). */
 export async function escolherPasta(): Promise<string | null> {
   if (!dentroDoTauri()) return null;

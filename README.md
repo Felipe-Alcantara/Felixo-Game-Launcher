@@ -124,7 +124,7 @@ Com Python 3.11 ou mais novo, `python start_app.py` abre um menu por setas: **In
 
 - O botão Jogar ainda não foi testado de ponta a ponta com a Steam, a Epic nem a GOG.
 - Epic e GOG foram escritas a partir de documentação e testadas só com dados fabricados.
-- Nos jogos avulsos, launchers e ferramentas dentro da pasta podem aparecer como jogos, e ainda não dá para ocultá-los.
+- Nos jogos avulsos, launchers e ferramentas dentro da pasta podem aparecer como jogos, que dá para tirar com o botão **Ignorar** (e desfazer no painel de pastas).
 - Riot, Ubisoft, Battle.net, Rockstar, EA, Microsoft Store, Minecraft, Roblox, osu! e emuladores ainda não têm fonte própria.
 - Mover, apagar, duplicados, favoritos, histórico de uso e varredura em segundo plano ainda não existem.
 - A `main` grava a biblioteca num formato mais novo: depois de usá-la, a v0.1.0 se recusa a abrir essa biblioteca.

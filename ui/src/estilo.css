@@ -197,6 +197,11 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+.subtitulo {
+  margin: 16px 0 0;
+  font-size: 0.95rem;
+}
+
 .form-pasta {
   display: flex;
   flex-wrap: wrap;
@@ -279,6 +284,13 @@ button:disabled {
 
 .nome {
   overflow-wrap: anywhere;
+}
+
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .selo {

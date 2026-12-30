@@ -16,7 +16,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use serde::{Deserialize, Serialize};
 
 /// Versão do esquema que este código sabe usar. Bancos mais novos são recusados.
-const VERSAO_ATUAL: i64 = 3;
+const VERSAO_ATUAL: i64 = 4;
 
 const COLUNAS: &str =
     "id, fonte, id_externo, nome, pasta, executavel, tamanho_bytes, disponivel, visto_em";
@@ -143,6 +143,21 @@ impl Biblioteca {
                 jogo: estranho.nome.clone(),
             });
         }
+
+        // Pasta que o usuário mandou ignorar não volta. O filtro é aqui, e não na fonte, para
+        // valer também para uma detecção que já estava em andamento quando ele pediu.
+        let ignoradas = if fonte == "avulsos" {
+            self.pastas_ignoradas()?
+        } else {
+            Vec::new()
+        };
+        let detectados = detectados.iter().filter(|jogo| {
+            !jogo.pasta.as_deref().is_some_and(|pasta| {
+                ignoradas
+                    .iter()
+                    .any(|ignorada| esta_dentro(pasta, ignorada))
+            })
+        });
 
         let transacao = self.conexao.transaction()?;
         let existentes: HashSet<String> = transacao
@@ -360,6 +375,54 @@ impl Biblioteca {
         Ok(removidos)
     }
 
+    /// As pastas que o usuário mandou ignorar, na ordem em que foram ignoradas.
+    pub fn pastas_ignoradas(&self) -> Result<Vec<PathBuf>, ErroBiblioteca> {
+        let pastas = self
+            .conexao
+            .prepare("SELECT caminho FROM pastas_ignoradas ORDER BY id")?
+            .query_map([], |linha| linha.get::<_, String>(0))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(pastas.into_iter().map(PathBuf::from).collect())
+    }
+
+    /// Para um jogo avulso achado por engano: tira da biblioteca e não deixa a pasta dele voltar.
+    /// Nada é apagado do disco.
+    pub fn ignorar_jogo(&mut self, id: i64) -> Result<(), ErroBiblioteca> {
+        let jogo = self.obter(id)?.ok_or(ErroBiblioteca::JogoNaoEncontrado)?;
+        // Jogo de loja voltaria na próxima detecção: só a pasta achada por adivinhação se ignora.
+        if jogo.fonte != "avulsos" {
+            return Err(ErroBiblioteca::FonteDiferente {
+                esperada: "avulsos".to_owned(),
+                encontrada: jogo.fonte,
+                jogo: jogo.nome,
+            });
+        }
+        let pasta = jogo.pasta.ok_or(ErroBiblioteca::JogoNaoEncontrado)?;
+        let transacao = self.conexao.transaction()?;
+        transacao.execute(
+            "INSERT OR IGNORE INTO pastas_ignoradas (caminho) VALUES (?1)",
+            [pasta],
+        )?;
+        transacao.execute("DELETE FROM jogos WHERE id = ?1", [id])?;
+        transacao.commit()?;
+        Ok(())
+    }
+
+    /// Desfaz o "ignorar": o jogo volta na próxima atualização. `false` se não estava ignorada.
+    pub fn deixar_de_ignorar(&mut self, pasta: &Path) -> Result<bool, ErroBiblioteca> {
+        let chave = chave_da_pasta(pasta);
+        let mut saiu = false;
+        for ignorada in self.pastas_ignoradas()? {
+            if chave_da_pasta(&ignorada) == chave {
+                saiu |= self.conexao.execute(
+                    "DELETE FROM pastas_ignoradas WHERE caminho = ?1",
+                    [ignorada.to_string_lossy().as_ref()],
+                )? > 0;
+            }
+        }
+        Ok(saiu)
+    }
+
     /// Um ajuste do aplicativo (por exemplo, quando foi a última varredura completa).
     pub fn ajuste(&self, chave: &str) -> Result<Option<String>, ErroBiblioteca> {
         Ok(self
@@ -427,6 +490,18 @@ fn migrar(conexao: &Connection) -> Result<(), ErroBiblioteca> {
                valor TEXT NOT NULL
              );
              PRAGMA user_version = 3;
+             COMMIT;",
+        )?;
+    }
+    if versao < 4 {
+        // Pastas achadas por engano, que os jogos avulsos não devem mostrar de novo.
+        conexao.execute_batch(
+            "BEGIN;
+             CREATE TABLE pastas_ignoradas (
+               id INTEGER PRIMARY KEY,
+               caminho TEXT NOT NULL UNIQUE
+             );
+             PRAGMA user_version = 4;
              COMMIT;",
         )?;
     }
@@ -1093,6 +1168,7 @@ mod testes {
         assert_eq!(jogos[0].tamanho_bytes, Some(42));
         assert_eq!(jogos[0].executavel, None);
         assert!(b.pastas_avulsas().unwrap().is_empty());
+        assert!(b.pastas_ignoradas().unwrap().is_empty());
         assert_eq!(b.ajuste("qualquer").unwrap(), None);
         let versao: i64 = Connection::open(&caminho)
             .unwrap()
@@ -1214,6 +1290,51 @@ mod testes {
 
         assert_eq!(b.remover_pasta_avulsa(&pasta).unwrap(), 1);
         assert!(b.pastas_avulsas().unwrap().is_empty());
+    }
+
+    #[test]
+    fn pasta_ignorada_sai_da_biblioteca_nao_volta_e_da_para_desfazer() {
+        let tmp = TempDir::new().unwrap();
+        let banco = tmp.path().join("biblioteca.db");
+        let jogos = tmp.path().join("Jogos");
+        fs::create_dir_all(jogos.join("Engano")).unwrap();
+        let detectados = [avulso(&jogos, "Engano"), avulso(&jogos, "Certo")];
+        {
+            let mut b = Biblioteca::abrir(&banco).unwrap();
+            b.sincronizar("avulsos", &detectados, 1).unwrap();
+            let id = b.listar(&Filtro::default()).unwrap()[1].id;
+            b.ignorar_jogo(id).unwrap();
+            assert_eq!(nomes(&b, &Filtro::default()), ["Certo"]);
+        }
+
+        // Depois de reabrir, a próxima detecção acha a pasta de novo e ela continua fora.
+        let mut b = Biblioteca::abrir(&banco).unwrap();
+        let resumo = b.sincronizar("avulsos", &detectados, 2).unwrap();
+        assert_eq!((resumo.novos, resumo.atualizados), (0, 1));
+        assert_eq!(nomes(&b, &Filtro::default()), ["Certo"]);
+        assert_eq!(b.pastas_ignoradas().unwrap(), [jogos.join("Engano")]);
+        assert!(jogos.join("Engano").is_dir(), "o disco não pode ser tocado");
+
+        assert!(b.deixar_de_ignorar(&jogos.join("Engano")).unwrap());
+        assert!(!b.deixar_de_ignorar(&jogos.join("Engano")).unwrap());
+        b.sincronizar("avulsos", &detectados, 3).unwrap();
+        assert_eq!(nomes(&b, &Filtro::default()), ["Certo", "Engano"]);
+    }
+
+    #[test]
+    fn so_jogo_avulso_pode_ser_ignorado() {
+        let (mut b, id) = biblioteca_com_um_jogo(true);
+
+        assert!(matches!(
+            b.ignorar_jogo(id),
+            Err(ErroBiblioteca::FonteDiferente { .. })
+        ));
+        assert!(matches!(
+            b.ignorar_jogo(id + 1),
+            Err(ErroBiblioteca::JogoNaoEncontrado)
+        ));
+        assert_eq!(nomes(&b, &Filtro::default()), ["Alfa"]);
+        assert!(b.pastas_ignoradas().unwrap().is_empty());
     }
 
     #[test]

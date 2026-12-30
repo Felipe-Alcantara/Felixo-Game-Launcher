@@ -2,10 +2,13 @@ import {
   abrirJogo,
   adicionarPastaAvulsa,
   atualizarBiblioteca,
+  deixarDeIgnorar,
   escolherPasta,
+  ignorarJogo,
   listarFontes,
   listarJogos,
   listarPastasAvulsas,
+  listarPastasIgnoradas,
   mensagemDeErro,
   removerPastaAvulsa,
   type Jogo,
@@ -33,6 +36,7 @@ let jogos: Jogo[] = [];
 let ocupado = false;
 let avisos: string[] = [];
 let pastas: string[] = [];
+let ignoradas: string[] = [];
 let pastaAConfirmar: string | null = null;
 let nomesDasFontes: ReadonlyMap<string, string> = new Map();
 let temporizadorDaBusca: number | undefined;
@@ -89,7 +93,19 @@ function linhaDoJogo(jogo: Jogo): HTMLTableRowElement {
   botao.setAttribute("aria-label", t("jogar_rotulo", { nome: jogo.nome }));
   botao.disabled = !jogo.disponivel;
   botao.addEventListener("click", () => void abrir(jogo));
-  acao.append(botao);
+  const botoes = document.createElement("div");
+  botoes.className = "acoes";
+  botoes.append(botao);
+  if (jogo.fonte === "avulsos") {
+    const ignorar = document.createElement("button");
+    ignorar.type = "button";
+    ignorar.className = "ignorar";
+    ignorar.textContent = t("ignorar");
+    ignorar.setAttribute("aria-label", t("ignorar_rotulo", { nome: jogo.nome }));
+    ignorar.addEventListener("click", () => void ignorarPasta(jogo));
+    botoes.append(ignorar);
+  }
+  acao.append(botoes);
 
   linha.append(nome, fonte, tamanho, acao);
   return linha;
@@ -127,10 +143,54 @@ function renderizarPastas(): void {
   );
 }
 
+function renderizarIgnoradas(): void {
+  elemento("ignoradas").hidden = ignoradas.length === 0;
+  elemento("ignoradas-lista").replaceChildren(
+    ...ignoradas.map((pasta) => {
+      const item = document.createElement("li");
+      const caminho = document.createElement("span");
+      caminho.className = "caminho";
+      caminho.append(pasta);
+
+      const voltar = document.createElement("button");
+      voltar.type = "button";
+      voltar.textContent = t("ignorada_voltar");
+      voltar.setAttribute("aria-label", t("ignorada_voltar_rotulo", { pasta }));
+      voltar.addEventListener("click", () => void voltarAMostrar(pasta));
+
+      item.append(caminho, voltar);
+      return item;
+    }),
+  );
+}
+
+/** Reversível pela lista de ignoradas, por isso não pede confirmação. */
+async function ignorarPasta(jogo: Jogo): Promise<void> {
+  try {
+    await ignorarJogo(jogo.id);
+    await carregarPastas();
+    await carregar();
+    mostrarStatus(t("ignorado", { nome: jogo.nome }));
+  } catch (erro) {
+    mostrarStatus(mensagemDeErro(erro, idioma));
+  }
+}
+
+async function voltarAMostrar(pasta: string): Promise<void> {
+  try {
+    await deixarDeIgnorar(pasta);
+    await carregarPastas();
+    await atualizar();
+  } catch (erro) {
+    mostrarStatus(mensagemDeErro(erro, idioma));
+  }
+}
+
 async function carregarPastas(): Promise<void> {
   try {
-    pastas = await listarPastasAvulsas();
+    [pastas, ignoradas] = await Promise.all([listarPastasAvulsas(), listarPastasIgnoradas()]);
     renderizarPastas();
+    renderizarIgnoradas();
   } catch (erro) {
     mostrarStatus(mensagemDeErro(erro, idioma));
   }
@@ -269,6 +329,8 @@ function ligarEventos(): void {
     aplicarTextos();
     renderizarJogos();
     renderizarPastas();
+    renderizarIgnoradas();
+    renderizarAvisos();
     mostrarStatus("");
   });
 }

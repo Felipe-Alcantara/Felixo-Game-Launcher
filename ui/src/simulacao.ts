@@ -31,7 +31,10 @@ const JOGOS: Jogo[] = [
   jogo(8, '<b>Negrito?</b> & "aspas" <img src=x onerror=alert(1)>', 1.2),
   jogo(9, "100% Orange Juice", 1.1),
   jogo(10, "Snake_Game", 0.2),
+  { ...jogo(11, "Jogo Avulso", 2.4), fonte: "avulsos", pasta: "X:\\Jogos\\Meus jogos\\Jogo Avulso" },
 ];
+
+let pastasIgnoradas: string[] = [];
 
 let pastasSimuladas = ["X:\\Jogos\\Meus jogos"];
 
@@ -42,7 +45,9 @@ export async function simular<T>(comando: string, args: Record<string, unknown> 
   switch (comando) {
     case "listar_jogos": {
       const busca = String(args["busca"] ?? "").trim().toLowerCase();
-      const lista = JOGOS.filter((j) => j.nome.toLowerCase().includes(busca));
+      const lista = JOGOS.filter(
+        (j) => j.nome.toLowerCase().includes(busca) && !pastasIgnoradas.includes(j.pasta ?? ""),
+      );
       if (args["ordem"] === "tamanho_decrescente") {
         lista.sort((a, b) => (b.tamanho_bytes ?? -1) - (a.tamanho_bytes ?? -1));
       } else {
@@ -83,6 +88,17 @@ export async function simular<T>(comando: string, args: Record<string, unknown> 
     case "remover_pasta_avulsa":
       pastasSimuladas = pastasSimuladas.filter((p) => p !== args["pasta"]);
       return 0 as T;
+    case "ignorar_jogo": {
+      const alvo = JOGOS.find((j) => j.id === args["id"]);
+      if (!alvo?.pasta) throw { codigo: "jogo_nao_encontrado" };
+      pastasIgnoradas = [...pastasIgnoradas, alvo.pasta];
+      return undefined as T;
+    }
+    case "listar_pastas_ignoradas":
+      return [...pastasIgnoradas] as T;
+    case "deixar_de_ignorar":
+      pastasIgnoradas = pastasIgnoradas.filter((p) => p !== args["pasta"]);
+      return true as T;
     default:
       throw { codigo: "comando_desconhecido", detalhe: comando };
   }

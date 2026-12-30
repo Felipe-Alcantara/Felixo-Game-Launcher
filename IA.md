@@ -371,3 +371,11 @@
 - **Decisão pendente (de produto):** como o executável é escolhido. Hoje é automático, por pontuação (`pasta_de_jogo.rs`), sem pedir confirmação. Alternativas: (a) manter; (b) o usuário confirma ou troca o programa uma vez e o launcher lembra, o que pede coluna nova no banco e tela; (c) perguntar só quando houver mais de um candidato com pontuação próxima.
 - **Não conferido:** bloqueio real por antivírus (os códigos 225, 226 e 1260 vêm da documentação do Windows) e a permissão negada no Linux e no macOS, que só o CI compila e testa.
 
+---
+
+## 30/12/2026 — Ignorar uma pasta achada por engano nos jogos avulsos
+
+- **Mudança:** botão **Ignorar** nos jogos avulsos, lista "Pastas ignoradas" com **Voltar a mostrar** e tabela `pastas_ignoradas` (esquema v4). Nada é apagado do disco.
+- **Decisão:** o descarte fica em `sincronizar`, não na fonte: um único lugar, que também vale para uma detecção que já estava em andamento. O total "detectados" passou a contar o que foi gravado. Ignorar vale para a pasta e o que está dentro dela.
+- **Validação:** testes da biblioteca (sobrevive a reabrir, desfaz, recusa jogo de loja, não toca no disco) e da tela com a simulação.
+- **Não conferido:** o botão no aplicativo real. Uma biblioteca no esquema v4 não abre em versões anteriores.

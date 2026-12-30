@@ -102,7 +102,8 @@ impl Atualizacao {
     /// Soma o resultado de uma fonte. Os avisos ganham o nome da fonte na frente, para a
     /// interface mostrar de onde veio cada um.
     pub fn somar(&mut self, nome_da_fonte: &str, deteccao: &Deteccao, resumo: &Resumo) {
-        self.detectados += deteccao.jogos.len();
+        // O que a biblioteca gravou: fora ficam as pastas que o usuário mandou ignorar.
+        self.detectados += resumo.novos + resumo.atualizados;
         self.novos += resumo.novos;
         self.atualizados += resumo.atualizados;
         self.indisponiveis += resumo.indisponiveis;

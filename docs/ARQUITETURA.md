@@ -39,7 +39,7 @@ Três pontos do contrato nasceram na Fase 2, com métodos que têm implementaç�
 - **`generica()`** (padrão `false`) marca as fontes que adivinham pelas pastas em vez de ler o que uma loja registrou. Quando uma fonte de loja e uma genérica acham a mesma pasta, `detectar_todas` mantém só a da loja.
 - **`pastas_observadas()`** (padrão: nenhuma) diz ao observador de pastas da Fase 4 o que vigiar.
 
-`detectar_todas` roda todas as fontes ao mesmo tempo (cada uma lê discos diferentes) e faz essa consolidação; o shell só chama e grava. A configuração do usuário (`Configuracao`, por ora as pastas de jogos avulsos) é guardada pela biblioteca (SQLite, esquema v3) e entregue às fontes por `fontes_do_sistema`.
+`detectar_todas` roda todas as fontes ao mesmo tempo (cada uma lê discos diferentes) e faz essa consolidação; o shell só chama e grava. A configuração do usuário (`Configuracao`, por ora as pastas de jogos avulsos) é guardada pela biblioteca (SQLite, esquema v4) e entregue às fontes por `fontes_do_sistema`. Uma pasta achada por engano pode ser ignorada (`pastas_ignoradas`): quem a descarta é a biblioteca, em `sincronizar`, e só nos jogos avulsos; a ação se desfaz na tela.
 
 ## Travas das ações no disco
 
