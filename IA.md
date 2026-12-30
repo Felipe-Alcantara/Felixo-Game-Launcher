@@ -379,3 +379,12 @@
 - **Decisão:** o descarte fica em `sincronizar`, não na fonte: um único lugar, que também vale para uma detecção que já estava em andamento. O total "detectados" passou a contar o que foi gravado. Ignorar vale para a pasta e o que está dentro dela.
 - **Validação:** testes da biblioteca (sobrevive a reabrir, desfaz, recusa jogo de loja, não toca no disco) e da tela com a simulação.
 - **Não conferido:** o botão no aplicativo real. Uma biblioteca no esquema v4 não abre em versões anteriores.
+
+---
+
+## 30/12/2026 — Testes da tela no DOM, acessibilidade e leiaute estreito
+
+- **Mudança:** `main.test.ts` carrega o HTML real com os dados simulados (lista, indisponível, nome com HTML, idioma, busca, ignorar, `axe-core` nos dois idiomas, coluna da loja a 1024 e 375 px); `contraste.test.ts` calcula as razões dos tokens nos dois temas. Rodam no `npm test`, que o CI já executa.
+- **Dependências novas (só de desenvolvimento):** `happy-dom` e `axe-core`.
+- **Validação:** tirar o `label` da busca reprovou o `axe`; mudar a largura da regra `@media` reprovou o teste de 375 px.
+- **Limites:** a regra de contraste do `axe` fica desligada (o DOM de teste não desenha) e nada prova que o conteúdo cabe em 375 px; isso continua sendo conferência visual.

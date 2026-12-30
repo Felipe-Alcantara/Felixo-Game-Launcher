@@ -77,6 +77,8 @@ npm run typecheck && npm test   # interface
 uv run ruff check . && uv run pytest -q && uv run python -m scripts.qualidade.verificar_links
 ```
 
+Os testes da interface (`ui/src/*.test.ts`) incluem a tela inteira num DOM de teste (`main.test.ts`, com `happy-dom` e `axe-core`) e o contraste dos tokens de cor (`contraste.test.ts`). O DOM de teste aplica as regras `@media` mas não desenha: o leiaute estreito prova o que some, não o que cabe.
+
 O Tauri embute a interface já compilada. Se `cargo` reclamar de `../dist`, rode `npm run build` antes.
 
 Para ver o que a fonte da Steam detecta neste computador, sem abrir o aplicativo:
