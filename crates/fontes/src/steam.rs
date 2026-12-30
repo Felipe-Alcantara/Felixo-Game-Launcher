@@ -1,6 +1,7 @@
 //! Fonte Steam: lê `libraryfolders.vdf` e os `appmanifest_*.acf` de cada biblioteca.
 
 use std::collections::HashSet;
+use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
@@ -25,16 +26,20 @@ const PREFIXOS_IGNORADOS: &[&str] = &[
     "Steam Linux Runtime",
 ];
 
+/// Indica por fora a pasta da Steam: para quem a instalou num lugar incomum e para a
+/// conferência do binário publicado, que usa uma Steam de mentira. Dela só se lê.
+const VARIAVEL_DA_STEAM: &str = "FELIXO_STEAM_DIR";
+
 pub struct Steam {
     raizes: Vec<PathBuf>,
 }
 
 impl Steam {
-    /// Procura a Steam onde o sistema costuma guardá-la (registro no Windows, pastas
-    /// padrão no Linux e no macOS).
+    /// Procura a Steam em `FELIXO_STEAM_DIR` ou, sem ela, onde o sistema costuma guardá-la
+    /// (registro no Windows, pastas padrão no Linux e no macOS).
     pub fn do_sistema() -> Self {
         Self {
-            raizes: raizes_candidatas(),
+            raizes: raizes_escolhidas(std::env::var_os(VARIAVEL_DA_STEAM), raizes_candidatas),
         }
     }
 
@@ -103,6 +108,20 @@ impl Fonte for Steam {
             return Err(ErroFonte::IdInvalido(id_externo.to_owned()));
         }
         open::that_detached(format!("steam://rungameid/{id_externo}")).map_err(ErroFonte::Abrir)
+    }
+}
+
+/// A pasta indicada só vale se for um caminho completo para uma pasta que existe.
+fn raizes_escolhidas(
+    indicada: Option<OsString>,
+    do_sistema: impl FnOnce() -> Vec<PathBuf>,
+) -> Vec<PathBuf> {
+    match indicada
+        .map(PathBuf::from)
+        .filter(|pasta| pasta.is_absolute() && pasta.is_dir())
+    {
+        Some(pasta) => vec![pasta],
+        None => do_sistema(),
     }
 }
 
@@ -445,6 +464,26 @@ mod testes {
     }
 
     #[test]
+    fn a_pasta_indicada_so_vale_se_for_uma_pasta_que_existe() {
+        let tmp = TempDir::new().unwrap();
+        let arquivo = tmp.path().join("arquivo");
+        fs::write(&arquivo, "x").unwrap();
+        let do_sistema = || vec![PathBuf::from("do-sistema")];
+        let com = |valor: &Path| raizes_escolhidas(Some(valor.into()), do_sistema);
+
+        assert_eq!(com(tmp.path()), [tmp.path()]);
+        for ruim in [
+            arquivo.as_path(),
+            &tmp.path().join("nao-existe"),
+            Path::new(""),
+            Path::new("."),
+        ] {
+            assert_eq!(com(ruim), do_sistema(), "{ruim:?}");
+        }
+        assert_eq!(raizes_escolhidas(None, do_sistema), do_sistema());
+    }
+
+    #[test]
     fn rejeita_appid_nao_numerico() {
         let tmp = TempDir::new().unwrap();
         let raiz = tmp.path().join("steam");
@@ -539,8 +578,12 @@ mod testes {
         let nomes: Vec<_> = resultado.jogos.iter().map(|j| j.nome.as_str()).collect();
         assert_eq!(nomes, ["Be", "Ce", "Raiz"]);
         assert_eq!(resultado.avisos.len(), 2);
-        assert!(matches!(&resultado.avisos[0], Aviso::BibliotecaIndisponivel { caminho } if caminho.contains("ausente1")));
-        assert!(matches!(&resultado.avisos[1], Aviso::BibliotecaIndisponivel { caminho } if caminho.contains("ausente2")));
+        assert!(
+            matches!(&resultado.avisos[0], Aviso::BibliotecaIndisponivel { caminho } if caminho.contains("ausente1"))
+        );
+        assert!(
+            matches!(&resultado.avisos[1], Aviso::BibliotecaIndisponivel { caminho } if caminho.contains("ausente2"))
+        );
     }
 
     #[test]

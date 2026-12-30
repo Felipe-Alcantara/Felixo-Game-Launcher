@@ -118,6 +118,12 @@ gh release download v0.1.0 --pattern "*x64_en-US.msi" --dir C:\tmp\conferir
 msiexec /a C:\tmp\conferir\Felixo.Game.Launcher_0.1.0_x64_en-US.msi /qn TARGETDIR=C:\tmp\conferir\extraido
 ```
 
+Desde a versão seguinte à v0.1.0, o CI faz isso sozinho no Windows depois de cada Release (`.github/workflows/conferir-release.yml`, que também pode ser disparado à mão com uma tag). Ele roda `node scripts/release/conferir_binario.mjs <executável>`: cria uma Steam de mentira numa pasta temporária, aponta `FELIXO_STEAM_DIR` para ela, abre o aplicativo e falha se a janela não aparecer em 60 s, se os jogos de mentira não forem listados ou se houver erro no console. No Linux e no macOS a conferência segue manual, porque o WebView deles não oferece essa depuração remota.
+
+`FELIXO_STEAM_DIR` também serve a quem instalou a Steam num lugar que o aplicativo não acha: caminho completo da pasta que contém `steamapps`. Valor que não é uma pasta existente é ignorado.
+
+À mão:
+
 O `msiexec /a` só extrai os arquivos. Para inspecionar a janela, inicie o executável com `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` e conecte por CDP em `http://127.0.0.1:9223/json`. Em produção a página é `http://tauri.localhost/`; se aparecer `localhost:1420`, o app está carregando o servidor de desenvolvimento.
 
 ## Armadilhas já medidas

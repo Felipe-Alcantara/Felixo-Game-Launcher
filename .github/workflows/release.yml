@@ -88,3 +88,10 @@ jobs:
           python3 -m scripts.versao.notas_versao "$TAG" > "$RUNNER_TEMP/notas.md"
           gh release upload "$TAG" "$RUNNER_TEMP/SHA256SUMS.txt" --clobber
           gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notas.md"
+
+  # O que foi publicado abre e lista os jogos.
+  conferir-binario:
+    needs: finalizar
+    uses: ./.github/workflows/conferir-release.yml
+    with:
+      tag: ${{ github.ref_name }}

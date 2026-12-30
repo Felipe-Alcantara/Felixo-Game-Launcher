@@ -407,3 +407,12 @@
 - **Decisão:** o texto do erro de formato (JSON ou VDF) não segue adiante, porque pode citar trecho do manifesto; só o nome do arquivo. A falha de leitura leva a mensagem do sistema, no idioma do sistema.
 - **Validação:** testes das fontes pelos códigos e da tela trocando o idioma com o aviso de disco ausente.
 - **Não conferido:** o aviso no aplicativo real com uma unidade ausente de verdade.
+
+---
+
+## 30/12/2026 — Conferência automática do binário publicado
+
+- **Mudança:** `FELIXO_STEAM_DIR`, `scripts/release/conferir_binario.mjs` e o workflow `conferir-release.yml`, chamado ao fim da Release e disponível para disparo manual.
+- **Decisão:** só Windows; no Linux e no macOS o WebView não oferece a depuração remota usada, e a conferência fica manual.
+- **Validação:** o script foi rodado neste computador contra um executável compilado aqui (`tauri build --debug`, toolchain GNU): passou com os jogos de mentira e falhou quando a lista não os trouxe.
+- **Não conferido:** o workflow em si, que só se prova depois de um push e de uma tag; o executável MSVC extraído do `.msi` com o script; a v0.1.0 não entende `FELIXO_STEAM_DIR`, então conferi-la com este script falha.

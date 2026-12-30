@@ -1,0 +1,52 @@
+name: Conferir o binário publicado
+
+# Baixa o instalador de uma Release, extrai sem instalar, abre o aplicativo com uma Steam de
+# mentira e lê a janela. Só Windows: o WebView do Linux e do macOS não oferece depuração remota
+# por esse protocolo, e lá a conferência continua manual.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag da Release a conferir (por exemplo, v0.2.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: abrir o instalador (Windows)
+    timeout-minutes: 15
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: Baixar o .msi e extrair sem instalar
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          $pasta = Join-Path $env:RUNNER_TEMP "conferir"
+          gh release download "$env:TAG" --pattern "*x64_en-US.msi" --dir $pasta
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $msi = (Get-ChildItem $pasta -Filter *.msi | Select-Object -First 1).FullName
+          $destino = Join-Path $pasta "extraido"
+          $msiexec = Start-Process msiexec -Wait -PassThru -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$destino`""
+          if ($msiexec.ExitCode -ne 0) { throw "msiexec saiu com $($msiexec.ExitCode)" }
+          $exe = Get-ChildItem $destino -Recurse -Filter felixo-game-launcher.exe | Select-Object -First 1
+          if (-not $exe) { throw "o instalador não trouxe o executável" }
+          "EXECUTAVEL=$($exe.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Abrir e ler a janela
+        shell: pwsh
+        run: node scripts/release/conferir_binario.mjs "$env:EXECUTAVEL"
