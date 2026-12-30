@@ -27,18 +27,33 @@ pub struct JogoDetectado {
 #[serde(tag = "codigo", rename_all = "snake_case")]
 pub enum Aviso {
     /// Biblioteca de uma loja que não abre (disco desconectado, por exemplo).
-    BibliotecaIndisponivel { caminho: String },
+    BibliotecaIndisponivel {
+        caminho: String,
+    },
     /// Pasta de jogos avulsos que não abre.
-    PastaIndisponivel { caminho: String },
+    PastaIndisponivel {
+        caminho: String,
+    },
     /// O sistema não deixou ler; `motivo` é a mensagem dele.
-    LeituraFalhou { arquivo: String, motivo: String },
+    LeituraFalhou {
+        arquivo: String,
+        motivo: String,
+    },
     /// Manifesto que não está no formato esperado.
-    ArquivoInvalido { arquivo: String },
+    ArquivoInvalido {
+        arquivo: String,
+    },
     /// Manifesto ou registro sem um campo obrigatório.
-    CamposAusentes { arquivo: String },
-    IdInvalido { arquivo: String },
+    CamposAusentes {
+        arquivo: String,
+    },
+    IdInvalido {
+        arquivo: String,
+    },
     /// A pasta de instalação declarada não é de confiança.
-    PastaSuspeita { arquivo: String },
+    PastaSuspeita {
+        arquivo: String,
+    },
     /// Uma leitura quebrou; as outras seguiram.
     FalhaInesperada,
 }

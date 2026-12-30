@@ -227,10 +227,7 @@ mod testes {
 
         let resultados = detectar_todas(&fontes);
 
-        assert_eq!(
-            resultados[0].deteccao.avisos,
-            [Aviso::FalhaInesperada]
-        );
+        assert_eq!(resultados[0].deteccao.avisos, [Aviso::FalhaInesperada]);
         assert_eq!(pastas_de(&resultados, "boa"), ["/x"]);
     }
 }

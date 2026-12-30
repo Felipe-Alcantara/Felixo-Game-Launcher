@@ -317,7 +317,9 @@ mod testes {
 
         assert_eq!(nomes(&resultado), ["Herói Pixel"]);
         assert_eq!(resultado.avisos.len(), 1);
-        assert!(matches!(&resultado.avisos[0], Aviso::PastaIndisponivel { caminho } if caminho.contains("Disco Solto")));
+        assert!(
+            matches!(&resultado.avisos[0], Aviso::PastaIndisponivel { caminho } if caminho.contains("Disco Solto"))
+        );
     }
 
     #[test]
