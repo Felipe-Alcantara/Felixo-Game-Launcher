@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 felixo-fontes = { version = "0.0.0", path = "../fontes" }
-rusqlite = { version = "0.41", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 thiserror = "2.0.21"
 
