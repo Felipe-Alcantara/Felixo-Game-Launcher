@@ -361,3 +361,13 @@
 - **Amostras:** em `crates/fontes/amostras/`, a Steam com o formato real e valores inventados, e a Epic pela documentação, ainda não conferida contra arquivo real.
 - **Validação:** testes dos três crates, `clippy` com avisos como erro e `fmt` no Windows; 22 testes da interface; mutação no bit de "instalado" e no limite de tamanho reprovada pelos testes.
 - **Não conferido:** o aplicativo aberto (tela e seletor de pasta) e Linux e macOS, que ficam para o CI.
+
+---
+
+## 30/12/2026 — Mensagens próprias para cada falha ao abrir um jogo
+
+- **Motivo:** os erros da abertura chegavam à tela como texto em português vindo do núcleo, mesmo com a interface em inglês, e um arquivo sem permissão de execução era anunciado como inexistente.
+- **Mudança:** `ErroApp` ganhou um código por causa (sumido, fora da pasta, sem permissão, bloqueado por antivírus ou política, sem launcher); a tela traduz.
+- **Decisão pendente (de produto):** como o executável é escolhido. Hoje é automático, por pontuação (`pasta_de_jogo.rs`), sem pedir confirmação. Alternativas: (a) manter; (b) o usuário confirma ou troca o programa uma vez e o launcher lembra, o que pede coluna nova no banco e tela; (c) perguntar só quando houver mais de um candidato com pontuação próxima.
+- **Não conferido:** bloqueio real por antivírus (os códigos 225, 226 e 1260 vêm da documentação do Windows) e a permissão negada no Linux e no macOS, que só o CI compila e testa.
+

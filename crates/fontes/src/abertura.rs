@@ -36,6 +36,12 @@ pub fn abrir_executavel(
     pasta_de_trabalho: Option<&Path>,
     argumentos: &[OsString],
 ) -> Result<(), ErroFonte> {
+    #[cfg(unix)]
+    if executavel.is_file() && !e_executavel(executavel) {
+        return Err(ErroFonte::Abrir(
+            std::io::ErrorKind::PermissionDenied.into(),
+        ));
+    }
     if !existe_como_programa(executavel) {
         return Err(ErroFonte::ExecutavelAusente(executavel.to_path_buf()));
     }
@@ -177,6 +183,8 @@ mod testes {
 
         let erro = abrir_executavel(&arquivo, None, &[]).unwrap_err();
 
-        assert!(matches!(erro, ErroFonte::ExecutavelAusente(_)));
+        assert!(
+            matches!(erro, ErroFonte::Abrir(e) if e.kind() == std::io::ErrorKind::PermissionDenied)
+        );
     }
 }

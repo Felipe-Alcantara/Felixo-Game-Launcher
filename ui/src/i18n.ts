@@ -34,6 +34,13 @@ const ptBR = {
   erro_pasta_invalida: "Pasta inválida: {detalhe}",
   erro_biblioteca: "Não foi possível ler ou gravar a biblioteca.",
   erro_entrada_muito_longa: "O texto digitado é longo demais.",
+  erro_abrir: "Não foi possível abrir o jogo: {detalhe}",
+  erro_sem_launcher: "Não há um launcher para abrir este jogo, nem um programa conhecido na pasta dele.",
+  erro_executavel_ausente: "O programa do jogo não existe mais: {detalhe}",
+  erro_executavel_fora_da_pasta: "O programa fica fora da pasta do jogo e não foi aberto: {detalhe}",
+  erro_sem_permissao: "Sem permissão para abrir o programa do jogo.",
+  erro_bloqueado_pelo_sistema:
+    "O antivírus ou uma política do sistema bloqueou o programa do jogo.",
   fonte_avulsos: "Jogos avulsos",
   pastas_titulo: "Pastas de jogos avulsos",
   pastas_ajuda:
@@ -87,6 +94,12 @@ const en: Record<Chave, string> = {
   erro_pasta_invalida: "Invalid folder: {detalhe}",
   erro_biblioteca: "Could not read or save the library.",
   erro_entrada_muito_longa: "The text is too long.",
+  erro_abrir: "Could not open the game: {detalhe}",
+  erro_sem_launcher: "There is no launcher for this game, nor a known program in its folder.",
+  erro_executavel_ausente: "The game program no longer exists: {detalhe}",
+  erro_executavel_fora_da_pasta: "The program is outside the game folder and was not opened: {detalhe}",
+  erro_sem_permissao: "No permission to run the game program.",
+  erro_bloqueado_pelo_sistema: "Antivirus software or a system policy blocked the game program.",
   fonte_avulsos: "Standalone games",
   pastas_titulo: "Standalone game folders",
   pastas_ajuda:

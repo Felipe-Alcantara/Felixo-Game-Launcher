@@ -108,6 +108,18 @@ export function mensagemDeErro(erro: unknown, idioma: Idioma): string {
       return traduzir(idioma, "erro_fora_do_tauri");
     case "entrada_muito_longa":
       return traduzir(idioma, "erro_entrada_muito_longa");
+    case "sem_launcher":
+      return traduzir(idioma, "erro_sem_launcher");
+    case "sem_permissao":
+      return traduzir(idioma, "erro_sem_permissao");
+    case "bloqueado_pelo_sistema":
+      return traduzir(idioma, "erro_bloqueado_pelo_sistema");
+    case "abrir":
+      return traduzir(idioma, "erro_abrir", { detalhe });
+    case "executavel_ausente":
+      return traduzir(idioma, "erro_executavel_ausente", { detalhe });
+    case "executavel_fora_da_pasta":
+      return traduzir(idioma, "erro_executavel_fora_da_pasta", { detalhe });
     case "pasta_invalida":
       return traduzir(idioma, "erro_pasta_invalida", { detalhe });
     case "biblioteca":

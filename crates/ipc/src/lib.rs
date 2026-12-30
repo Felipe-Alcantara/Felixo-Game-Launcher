@@ -4,8 +4,10 @@
 //! (falta o manifesto do Common Controls v6), e este contrato precisa de teste em todo sistema.
 //! Os nomes aqui espelham `ui/src/api.ts`: mudar um lado exige mudar o outro.
 
+use std::io::ErrorKind;
+
 use felixo_biblioteca::{ErroBiblioteca, Resumo};
-use felixo_fontes::{fontes_do_sistema, Configuracao, Deteccao};
+use felixo_fontes::{fontes_do_sistema, Configuracao, Deteccao, ErroFonte};
 use serde::Serialize;
 
 /// Erro enviado à interface como `{ "codigo": "...", "detalhe": "..." }`.
@@ -18,7 +20,14 @@ pub enum ErroApp {
     JogoIndisponivel,
     FonteDesconhecida(String),
     PastaInvalida(String),
+    /// Falha do sistema ao iniciar o jogo, sem causa reconhecida.
     Abrir(String),
+    SemLauncher,
+    ExecutavelAusente(String),
+    ExecutavelForaDaPasta(String),
+    SemPermissao,
+    /// O antivírus ou uma política do sistema não deixou o programa rodar.
+    BloqueadoPeloSistema,
     Interno(String),
     EntradaMuitoLonga,
 }
@@ -43,7 +52,7 @@ impl From<ErroBiblioteca> for ErroApp {
             ErroBiblioteca::JogoIndisponivel => Self::JogoIndisponivel,
             ErroBiblioteca::FonteDesconhecida(fonte) => Self::FonteDesconhecida(fonte),
             ErroBiblioteca::PastaInvalida(motivo) => Self::PastaInvalida(motivo),
-            ErroBiblioteca::Fonte(erro) => Self::Abrir(erro.to_string()),
+            ErroBiblioteca::Fonte(erro) => Self::from(erro),
             outro => {
                 // shortcut: o detalhe só vai à saída de erro; gravar em arquivo quando houver logs.
                 eprintln!("erro da biblioteca: {outro}");
@@ -51,6 +60,32 @@ impl From<ErroBiblioteca> for ErroApp {
             }
         }
     }
+}
+
+impl From<ErroFonte> for ErroApp {
+    fn from(erro: ErroFonte) -> Self {
+        match erro {
+            ErroFonte::SemLauncher => Self::SemLauncher,
+            ErroFonte::ExecutavelAusente(caminho) => {
+                Self::ExecutavelAusente(caminho.display().to_string())
+            }
+            ErroFonte::ExecutavelForaDaPasta(caminho) => {
+                Self::ExecutavelForaDaPasta(caminho.display().to_string())
+            }
+            ErroFonte::Abrir(erro) if bloqueado_pelo_sistema(&erro) => Self::BloqueadoPeloSistema,
+            ErroFonte::Abrir(erro) if erro.kind() == ErrorKind::PermissionDenied => {
+                Self::SemPermissao
+            }
+            ErroFonte::Abrir(erro) => Self::Abrir(erro.to_string()),
+            outro @ ErroFonte::IdInvalido(_) => Self::Abrir(outro.to_string()),
+        }
+    }
+}
+
+/// Códigos do Windows: vírus detectado (225), arquivo removido pelo antivírus (226) e bloqueio
+/// por política de grupo (1260).
+fn bloqueado_pelo_sistema(erro: &std::io::Error) -> bool {
+    cfg!(windows) && matches!(erro.raw_os_error(), Some(225 | 226 | 1260))
 }
 
 /// Resultado de atualizar a biblioteca, somado sobre todas as fontes.
@@ -100,7 +135,7 @@ pub fn listar_fontes() -> Vec<InfoDaFonte> {
 
 #[cfg(test)]
 mod testes {
-    use felixo_fontes::{ErroFonte, JogoDetectado};
+    use felixo_fontes::JogoDetectado;
     use serde_json::json;
 
     use super::*;
@@ -147,6 +182,32 @@ mod testes {
             ErroBiblioteca::VersaoFutura(9),
         ] {
             assert_eq!(de(erro), json!({ "codigo": "biblioteca" }));
+        }
+    }
+
+    #[test]
+    fn cada_falha_ao_abrir_tem_o_seu_codigo() {
+        let codigo =
+            |erro: ErroFonte| serde_json::to_value(ErroApp::from(erro)).unwrap()["codigo"].clone();
+        let do_sistema = |tipo: ErrorKind| ErroFonte::Abrir(tipo.into());
+
+        assert_eq!(codigo(ErroFonte::SemLauncher), "sem_launcher");
+        assert_eq!(
+            codigo(ErroFonte::ExecutavelAusente("x.exe".into())),
+            "executavel_ausente"
+        );
+        assert_eq!(
+            codigo(ErroFonte::ExecutavelForaDaPasta("x.exe".into())),
+            "executavel_fora_da_pasta"
+        );
+        assert_eq!(
+            codigo(do_sistema(ErrorKind::PermissionDenied)),
+            "sem_permissao"
+        );
+        assert_eq!(codigo(do_sistema(ErrorKind::Other)), "abrir");
+        if cfg!(windows) {
+            let antivirus = ErroFonte::Abrir(std::io::Error::from_raw_os_error(225));
+            assert_eq!(codigo(antivirus), "bloqueado_pelo_sistema");
         }
     }
 

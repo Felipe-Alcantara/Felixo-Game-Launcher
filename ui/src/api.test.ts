@@ -15,6 +15,22 @@ describe("mensagemDeErro", () => {
     expect(mensagemDeErro(erro, "en")).toBe("Invalid folder: X não é uma pasta que existe");
   });
 
+  it("dá uma frase própria para cada falha ao abrir um jogo", () => {
+    const codigos = [
+      "sem_launcher",
+      "sem_permissao",
+      "bloqueado_pelo_sistema",
+      "executavel_ausente",
+      "executavel_fora_da_pasta",
+      "abrir",
+    ];
+    for (const idioma of ["pt-BR", "en"] as const) {
+      const frases = codigos.map((codigo) => mensagemDeErro({ codigo, detalhe: "x" }, idioma));
+      expect(new Set(frases).size).toBe(codigos.length);
+      for (const frase of frases) expect(frase).not.toMatch(/Algo deu errado|went wrong/);
+    }
+  });
+
   it("mostra o detalhe quando o código é desconhecido", () => {
     const mensagem = mensagemDeErro({ codigo: "biblioteca", detalhe: "disco cheio" }, "pt-BR");
     expect(mensagem).toContain("disco cheio");
